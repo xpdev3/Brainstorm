@@ -63,37 +63,23 @@ public final class TiltSecret {
 
         Logo.print();
 
-        Projector projector = new Projector(wPx, hPx, wMm, hMm, eyeDist, eyeHeight);
-
-        // ---- 1. the hidden canvas, sized so glyphs are square from the eye's point of view ----
-        int canvasWidth = intOpt(opt, "cw", 900);
-        int canvasHeight = opt.containsKey("ch") ? intOpt(opt, "ch", 0) : projector.idealCanvasHeight(canvasWidth);
-        if (canvasHeight < 16) {
-            canvasHeight = 16;
-        }
-        Canvas canvas = new Canvas(canvasWidth, canvasHeight);
-
-        if (calibrate) {
-            Calibration.paint(canvas);
-            text = "(calibration target)";
-        } else {
-            int pad = margin > 0 ? margin : canvasWidth / 12;
-            double fill = doubleOpt(opt, "fill", 0.72);
-            int glyphScale = scale > 0 ? scale : fitScale(text, canvasWidth, pad, fill);
-            System.out.println("  layout      : glyph scale " + glyphScale + ", margin " + pad + " px");
-            canvas.drawMessage(text, glyphScale, pad);
+        // ---- 1-3. canvas, distance field and the inverse raycast, all inside Renderer ----
+        double fill = doubleOpt(opt, "fill", Renderer.DEFAULT_FILL);
+        Renderer renderer = Renderer.create(text, calibrate, wPx, hPx, wMm, hMm,
+                eyeDist, eyeHeight, themeName, intOpt(opt, "cw", Renderer.DEFAULT_CANVAS_WIDTH),
+                opt.containsKey("ch") ? intOpt(opt, "ch", 0) : 0, scale, margin, fill, samples);
+        text = renderer.text();
+        Projector projector = renderer.projector();
+        Canvas canvas = renderer.canvas();
+        if (!calibrate) {
+            System.out.println("  layout      : glyph scale " + renderer.glyphScale()
+                    + ", margin " + renderer.marginPx() + " px");
         }
 
-        // ---- 2. multi-source BFS distance field for the camouflage rings ----
-        int[][] dist = DistanceField.compute(canvas.ink);
-
-        // ---- 3. inverse raycast every wallpaper pixel, 4x supersampled ----
-        Theme theme = Theme.byName(themeName);
         BmpWriter writer = new BmpWriter(out, wPx, hPx);
         try {
             for (int py = 0; py < hPx; py++) {
-                int[] row = projector.renderRow(py, canvas, dist, theme, samples);
-                writer.writeRow(row);
+                writer.writeRow(renderer.renderRow(py));
                 if (py % 200 == 0) {
                     System.out.println("  row " + py + " / " + hPx);
                 }
@@ -108,12 +94,12 @@ public final class TiltSecret {
         System.out.println("  eye         : d = " + eyeDist + " mm, h = " + eyeHeight + " mm");
         System.out.println("  tilt        : " + fmt(projector.grazingAngleDeg()) + " deg at the port, "
                 + fmt(projector.farAngleDeg()) + " deg at the top");
-        System.out.println("  canvas      : " + canvasWidth + " x " + canvasHeight + " px (ideal height "
-                + projector.idealCanvasHeight(canvasWidth) + ")");
+        System.out.println("  canvas      : " + canvas.width + " x " + canvas.height + " px (ideal height "
+                + projector.idealCanvasHeight(canvas.width) + ")");
         System.out.println("  billboard   : " + fmt(projector.virtualHeightMm()) + " mm tall");
-        System.out.println("  ink pixels  : " + canvas.inkCount() + " / " + (canvasWidth * canvasHeight)
-                + ", max BFS distance " + DistanceField.max(dist));
-        System.out.println("  theme       : " + theme.name);
+        System.out.println("  ink pixels  : " + renderer.inkCount() + " / " + (canvas.width * canvas.height)
+                + ", max BFS distance " + renderer.maxDistance());
+        System.out.println("  theme       : " + renderer.theme().name);
         System.out.println("  output      : " + out + "  (" + writer.fileSize() + " bytes, " + writer.stride()
                 + "-byte stride)");
         if (!calibrate) {
@@ -125,7 +111,7 @@ public final class TiltSecret {
 
         if (sqlPath != null) {
             writeSql(sqlPath, opt.containsKey("device") ? opt.get("device") : "my-phone",
-                    wPx, hPx, wMm, hMm, eyeDist, eyeHeight, text, theme.name, out);
+                    wPx, hPx, wMm, hMm, eyeDist, eyeHeight, text, renderer.theme().name, out);
             System.out.println("  sql         : " + sqlPath);
         }
     }
@@ -171,38 +157,6 @@ public final class TiltSecret {
         } finally {
             w.close();
         }
-    }
-
-    /**
-     * Picks the largest glyph scale whose widest wrapped line still fits inside
-     * {@code fill} of the canvas width, so long messages wrap instead of being clipped.
-     */
-    static int fitScale(String text, int canvasWidth, int margin, double fill) {
-        int usable = Math.max(1, (int) ((canvasWidth - 2 * margin) * fill));
-        String[] words = text.trim().split("\\s+");
-        int longest = 1;
-        for (int i = 0; i < words.length; i++) {
-            if (words[i].length() > longest) {
-                longest = words[i].length();
-            }
-        }
-        for (int s = 24; s >= 1; s--) {
-            int cols = (canvasWidth - 2 * margin) / Canvas.advance(s);
-            if (cols < 1) {
-                continue;
-            }
-            String[] lines = Canvas.wrap(text, cols);
-            int widest = 0;
-            for (int i = 0; i < lines.length; i++) {
-                if (lines[i].length() > widest) {
-                    widest = lines[i].length();
-                }
-            }
-            if (widest <= cols && longest * Canvas.advance(s) <= usable) {
-                return s;
-            }
-        }
-        return 1;
     }
 
     private static String escape(String s) {        return s == null ? "" : s.replace("'", "''");

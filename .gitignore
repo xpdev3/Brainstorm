@@ -9,3 +9,13 @@ out/
 # python
 __pycache__/
 *.pyc
+
+# apk build scratch
+build/
+*.keystore
+
+# python tooling cache
+tools/**/__pycache__/
+
+# stray render artifacts
+*.wav

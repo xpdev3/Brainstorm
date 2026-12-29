@@ -211,6 +211,8 @@ class Dvm:
                 pass
             elif op in ("move-object", "move-object/16", "move", "move/16"):
                 R[ins.A] = R[ins.B]
+            elif op in ("move-object/from16", "move/from16", "move-wide/from16"):
+                R[ins.AA] = R[ins.BBBB]
             elif op in ("move-result", "move-result-object"):
                 R[ins.AA] = fr.result
             elif op == "move-result-wide":

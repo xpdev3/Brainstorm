@@ -3,7 +3,49 @@
 All notable changes to this repository. Versions follow semver; the APK's `versionName` matches the
 release tag, and `versionCode` increments by one per shipped build.
 
+## 1.3.1 — 2026-12-29
+
+**1.3.0 crashed on launch, on the phone, every time.** Device care said it best: *"This app crashed
+more than 10 times"*. It installed — 1.3.0 fixed that problem two releases ago — and died the
+moment it started.
+
+### Fixed
+- **The delegating `Theme` constructor was invalid dex.** It was assembled as
+  `invoke-direct/range {v1 .. v11}` with `.locals 3`, which puts the receiver at `v3`; the call
+  therefore passed the integer `0` where Dalvik requires a reference. ART refuses to verify a
+  method like that, `MainActivity`'s first field initialiser is `Theme.names()`, so the class was
+  rejected at launch. The constructor now copies receiver and arguments into `v0..v8`, puts the two
+  defaults in `v9`/`v10`, and calls `{v0 .. v10}` — one contiguous run starting at the receiver.
+- **`tiltsecret-1.3.1.apk`** — 33 178 B, sha256
+  `c9dda24106b06ddc776c8091f631567684fc4e9c03ced54b45273efe85e806a6`, `brainstorm.tiltsecret` 1.3.1
+  (code 6), same signing key, so it updates over 1.3.0. The broken 1.3.0 files are gone from the
+  repository — a build that crashes on launch should not be on a download link.
+
+### Added — a verifier, because a phone found this and the build did not
+- **`tools/apk/verify/verifier.py`** is an abstract interpreter in the shape of Android's: it
+  tracks what every register holds (int / float / constant / wide / reference) through every
+  instruction and branch join, and rejects an instruction whose operand is the wrong kind. It
+  refuses to guess: opcodes it does not model are reported, and whole methods containing them are
+  skipped rather than half-checked.
+- **It reproduces the crash off-device.** On the three dexes in order:
+  1.2.3 (shipped, worked) — `structure: OK`, no type errors; 1.3.0 (shipped, crashed) — one error,
+  `Theme-><init>(Ljava/lang/String;IIIIIII)V: wants a int in v3, found a ref`; 1.3.1 (this build) —
+  clean.
+- **The interpreter now covers the constructor it missed.** `run_theme_dex.py` builds all eight
+  themes through the 8-argument constructor and checks `names()`, not just the sampling grid:
+  **70 577 identical lines** against the ECJ-compiled Java class, from the dex inside the shipped APK.
+- **`tools/apk/patches/theme-1.3.1.diff`** replaces the 1.3.0 patch and reproduces this build's
+  smali from the 1.2.3 disassembly.
+
+### Not claimed
+That a phone installs and runs 1.3.1. The verifier now agrees with the one piece of evidence we
+have from a real device — it rejects exactly what the device rejected — but the install itself is
+still untested here.
+
 ## 1.3.0 — 2026-12-29
+
+> **Withdrawn:** this build crashes on launch. The `Theme` constructor it shipped is invalid dex;
+> see 1.3.1 above.
 
 The wallpaper is a still image; on the lock screen it can only ever be still. So the illusion moved
 to where it can move: the landing page now runs the projection live, and you can put your eye

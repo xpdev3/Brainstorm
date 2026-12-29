@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from dvm import Dvm  # noqa: E402
+from dvm import Dvm, Obj  # noqa: E402
 
 THEME = "Lbrainstorm/tilt/Theme;"
 ORDER = ["slate", "ember", "matrix", "mono", "paper", "sculpt", "dusk", "veil"]
@@ -51,6 +51,27 @@ def main():
                                              [ink, dist, x, y, outside], this=theme)
                             out.append("%s %d %d %d %d %d %d"
                                        % (name, x, y, dist, ink, outside, colour))
+
+    # The delegating 8-argument constructor: 1.3.0 shipped it broken and nothing above calls it,
+    # so build every theme through it as well.
+    for name in ORDER:
+        known = vm.invoke(THEME, "byName", "(Ljava/lang/String;)Lbrainstorm/tilt/Theme;", [name]).fields
+        built = Obj(THEME)
+        vm.call(THEME, "<init>", "(Ljava/lang/String;IIIIIII)V",
+                [name, known["ink"], known["band"], known["backgroundA"], known["backgroundB"],
+                 known["stripeWidth"], known["bandRadius"], known["bandWidth"]], this=built)
+        g = built.fields
+        out.append("delegate|%s|%d,%d,%d,%d,%d,%d,%d,%d,%s,samples=%d,%d,%d" % (
+            name, g["ink"], g["band"], g["backgroundA"], g["backgroundB"], g["stripeWidth"],
+            g["bandRadius"], g["bandWidth"], g["comb"],
+            "true" if g["softBand"] else "false",
+            vm.call(THEME, "sample", "(ZIIIZ)I", [1, 0, 0, 0, 0], this=built),
+            vm.call(THEME, "sample", "(ZIIIZ)I", [0, 4, 7, 9, 0], this=built),
+            vm.call(THEME, "sample", "(ZIIIZ)I", [0, 150, 3, 17, 0], this=built)))
+
+    listed = vm.invoke(THEME, "names", "()[Ljava/lang/String;", [])
+    out.append("names|%d|%s" % (len(listed.arr), ",".join(sorted(listed.arr))))
+
     sys.stdout.write("\n".join(out) + "\n")
 
 

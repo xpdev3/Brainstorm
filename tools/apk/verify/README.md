@@ -1,57 +1,84 @@
-# Proving the APK's dex matches the Java engine
+# Proving the APK's dex is the one the Java describes
 
-`brainstorm.tilt.Theme` is the only class that decides what colour every pixel of the illusion
-gets, and 1.3.0 shipped a `Theme` that was assembled from smali rather than compiled with D8 (no
-D8 was available; R8 is not on Maven Central). Hand-written bytecode is exactly the kind of thing
-that looks fine and is wrong, so this directory exists to *execute* the dex and compare it with the
-Java.
+`brainstorm.tilt.Theme` is the class that decides what colour every pixel of the illusion gets, and
+1.3.x shipped a `Theme` that was assembled from smali rather than compiled with D8 (no D8 was
+available; R8 is not on Maven Central). Hand-written bytecode is exactly the kind of thing that
+looks fine and is wrong. This directory is what checks it — in two ways, because the two ways catch
+different mistakes.
 
 | file | what it is |
 | --- | --- |
 | `dvm.py` | a small Dalvik interpreter: parses a dex with androguard, runs it. Only the opcodes `Theme` uses are implemented — every unimplemented opcode raises instead of guessing |
-| `run_theme_dex.py` | runs `Theme.<clinit>`, reads the eight themes out of it, then samples `sample(z, dist, x, y, outside)` over a fixed grid and prints one line per colour |
-| `Harness.java` | the same grid, run against the ECJ-compiled Java class, printing the same lines |
+| `run_theme_dex.py` | runs the dex: `Theme.<clinit>`, the eight themes, the delegating constructor, `names()`, and 70 560 sampled colours over a fixed grid, one line each |
+| `Harness.java` | the same checks against the ECJ-compiled Java class, printing the same lines |
+| `verifier.py` | a static verifier in the shape of Android's: abstract interpretation over every method, tracking what each register holds (int / float / constant / wide / reference) through every instruction and branch join |
 
-## Run it
+The interpreter answers *"does it compute what the Java computes"*. The verifier answers *"would
+Android accept this class at all"*. 1.3.0 needed both, and only had the first.
+
+## Run them
 
 ```sh
 pip install androguard
 
 # the dex as it is inside the shipped APK
-unzip -o -q tiltsecret-1.3.0.apk classes.dex -d /tmp/check
+unzip -o -q tiltsecret-1.3.1.apk classes.dex -d /tmp/check
+
+python3 tools/apk/verify/verifier.py --dex /tmp/check/classes.dex
+# structure: OK
+# type check: 20 class(es)
+#   methods/opcodes not modelled: 47
 
 export JAVA=/path/to/java ECJ=/path/to/ecj.jar
 $JAVA -cp $ECJ org.eclipse.jdt.internal.compiler.batch.Main -nowarn -proc:none -d /tmp/th2 \
     projects/tiltsecret/src/brainstorm/tilt/Theme.java tools/apk/verify/Harness.java
 $JAVA -cp /tmp/th2 Harness > /tmp/check/java.txt
-
 python3 tools/apk/verify/run_theme_dex.py --dex /tmp/check/classes.dex > /tmp/check/dex.txt
-
 diff /tmp/check/java.txt /tmp/check/dex.txt && echo identical
 ```
 
-The grid is 70 560 samples: eight themes × 7 columns × 15 rows × 21 distances × ink on/off ×
-on-screen/off-canvas. It covers solid ink, combed ink, the hard contour rings, the soft halo, both
-edge cases of the radius, and `t` clamped at both ends of `blend()`.
+The grid is 70 560 colours: eight themes × 7 columns × 15 rows × 21 distances × ink on/off ×
+on-canvas/off-canvas, covering solid ink, combed ink, the hard rings, the soft halo, both ends of
+the radius and `t` clamped at both ends of `blend()` — plus, since 1.3.1, the theme headers, the
+delegating 8-argument constructor for all eight themes, and `names()`.
 
-## What was actually measured
+## What was measured
 
-`diff` reports nothing — 70 568 identical lines (8 theme headers + 70 560 colours), on
-1.3.0 as shipped. The dex inside `tiltsecret-1.3.0.apk` hashes to
-`dc43697578abd83ce34c38a0ba99737b37bbba246e8740e9d8a083da8e1b71e0`, the same bytes that were run
-here.
+* **Interpreter**: `diff` reports nothing — 70 577 identical lines, from the dex inside the shipped
+  1.3.1 APK. That dex hashes to
+  `0f7a3ddc29d65b002be5aefe35132316dffac9810a7a57cc863c66f536c377d5`, the same bytes that were run.
+* **Verifier**, run on three dexes:
 
-Three bugs were found this way and fixed in the smali before the APK was built:
+  | dex | result |
+  | --- | --- |
+  | 1.2.3 (shipped, worked on the phone) | `structures: OK`, no type errors |
+  | 1.3.0 (shipped, crashed on the phone) | one error: `Theme-><init>(Ljava/lang/String;IIIIIII)V: wants a int in v3, found a ref` |
+  | 1.3.1 (this build) | `structure: OK`, no type errors |
 
-1. the hard contour ring divided `dist` by `bandRadius` instead of `bandWidth`;
-2. `blend()`'s `t <= 0` test used `if-gtz` where it needed `if-lez` (the sign of the comparison
-   was inverted, so every soft halo returned the background);
-3. the comb test used `if-ge` where the Java is `(y % comb) < comb / 2`, inverting which rows get
-   ink.
+## The 1.3.0 crash
+
+The delegating constructor was assembled as `invoke-direct/range {v1 .. v11}` with `.locals 3`,
+which puts the receiver at `v3`, not `v1`. So the call passed the *integer* `0` where Dalvik
+requires a reference. ART refuses to verify such a method; `MainActivity`'s first field
+initialiser is `Theme.names()`, so the class was rejected at launch and the app died on every
+launch — the "crashed more than 10 times" in the phone's Device care screen.
+
+Why nothing caught it:
+
+* `apksigner` and `aapt2` only look at the package;
+* `baksmali`/`apktool` only check the file is well formed — a wrong register *kind* is legal at
+  that level;
+* the interpreter only runs the paths the harness exercises, and the harness never called that
+  constructor. `Theme.<clinit>` builds its eight themes through the ten-argument constructor, so
+  every colour in the grid was produced by code that worked.
+
+Three things changed after that: the constructor is fixed, `run_theme_dex.py` builds every theme
+through it, and `verifier.py` exists and is run before packaging.
 
 ## What this does **not** prove
 
-It does not prove the APK installs or that the phone accepts the dex. Nothing in this repository
-can prove that without a device: it proves the arithmetic and the control flow, and
-`apksigner verify` + `aapt2 dump badging` prove the package is well formed and signed with the same
-key as 1.2.3. The install itself is unverified.
+Neither tool is ART. The verifier knows categories, not classes — no hierarchy, no interfaces, no
+exception edges, and it skips (loudly) any method whose opcodes it does not model: 47 methods in
+this dex are in that bucket, including the float- and long-heavy renderer code. It also does not
+push the APK onto a phone. What it does is make the class of defect that broke 1.3.0 impossible to
+ship quietly again.

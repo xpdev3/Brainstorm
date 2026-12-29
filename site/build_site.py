@@ -1,23 +1,25 @@
 #!/usr/bin/env python3
-"""Generates site/index.html from the copy below.
+"""Generates docs/index.html from the copy below.
 
-The renders are referenced from the repository's media/ directory (raw.githubusercontent), so the
-page stays a few kilobytes of text — which matters because a Vercel deployment made through the
-connector takes file *contents* inline, and nothing large survives that trip.
+Output is docs/index.html plus copies of the three renders next to it, because that folder is what
+GitHub Pages serves. Keeping the images as separate files (rather than data URIs) means the page
+stays around 10 KB and the renders get cached.
 
 Re-run after changing copy or media:
 
     python3 site/build_site.py
 """
 
+import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BRANCH = "arena/2d6fc56b-brainstorm"
-ASSETS = ("https://raw.githubusercontent.com/xpdev3/Brainstorm/%s/media/" % BRANCH)
+DOCS = ROOT / "docs"
+MEDIA = ROOT / "media"
 
-APK_URL = ("https://github.com/xpdev3/Brainstorm/raw/arena/2d6fc56b-brainstorm/"
-           "dist/tiltsecret-1.2.0.apk")
+# served straight from the Pages folder, so the download works from the deployed origin
+APK_FILE = "tiltsecret-1.2.0.apk"
+APK_URL = APK_FILE
 REPO_URL = "https://github.com/xpdev3/Brainstorm"
 DRIVE_URL = "https://drive.google.com/drive/folders/1k0p0k1Cl3TwS7v8Zinb_FBaP7aRV05uS"
 
@@ -25,9 +27,14 @@ DRIVE_URL = "https://drive.google.com/drive/folders/1k0p0k1Cl3TwS7v8Zinb_FBaP7aR
 
 
 def main():
-    hero = ASSETS + "hero.jpg"
-    app = ASSETS + "app.jpg"
-    reveal = ASSETS + "reveal.jpg"
+    DOCS.mkdir(exist_ok=True)
+    for name in ("hero.jpg", "app.jpg", "reveal.jpg"):
+        shutil.copyfile(MEDIA / name, DOCS / name)
+    shutil.copyfile(ROOT / "dist" / APK_FILE, DOCS / APK_FILE)
+
+    hero = "hero.jpg"
+    app = "app.jpg"
+    reveal = "reveal.jpg"
 
     html = f"""<!doctype html>
 <html lang="en">
@@ -214,8 +221,7 @@ python3 tools/apk/build_apk.py --out dist/tiltsecret-1.2.0.apk</pre>
 </body>
 </html>
 """
-    out = ROOT / "site" / "index.html"
-    out.parent.mkdir(exist_ok=True)
+    out = DOCS / "index.html"
     out.write_text(html, encoding="utf-8")
     print("wrote %s (%.0f KB)" % (out, out.stat().st_size / 1024))
 

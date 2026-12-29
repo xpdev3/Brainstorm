@@ -193,8 +193,10 @@ def main():
     <tr><td>Desktop render, 1080 × 2400</td><td><code>7 776 054 B</code>, stride 3240, 0.37 s</td></tr>
     <tr><td>Same render after the Renderer refactor</td><td><code>byte-identical</code> to the archived release</td></tr>
     <tr><td>ChirpDrop modem round trip</td><td><code>"SEC-KEY:77A9-F012"</code> exact, clean and at ±4000 noise</td></tr>
-    <tr><td>APK signature</td><td><code>v1 ✓ v2 ✓ v3 ✓</code>, sha256 b2e0d824…df67</td></tr>
+    <tr><td>APK signature</td><td><code>v1 ✓ v2 ✓ v3 ✓</code>, sha256 addfcc74…1429</td></tr>
     <tr><td>Binary manifest</td><td><code>aapt2 dump badging</code> reads back name, version, sdk, permission, activity</td></tr>
+    <tr><td>Framework API audit</td><td>43 <code>android/…</code> members in the dex, each checked against the platform API before signing</td></tr>
+    <tr><td>Render smoke test</td><td>5 themes at 1080 × 2400, saved <code>.bmp</code> == previewed pixels, 13 awkward messages, 6 screen sizes</td></tr>
   </table>
 </div></section>
 

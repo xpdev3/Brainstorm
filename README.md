@@ -1,21 +1,151 @@
-# Brainstorm
+# Brainstorm — TiltSecret & ChirpDrop
 
-Source code only. Documentation, deep dives, previews and release artifacts live in the
-Google Drive vault (`Brainstorm — Project Vault`).
+Two experiments in doing hard things with nothing but core Java. No frameworks, no dependencies,
+no image or audio libraries — one draws an anamorphic wallpaper, the other shouts a secret down a
+speaker.
 
-```
-projects/tiltsecret/src/brainstorm/tilt/   7 Java sources  — anamorphic lockscreen engine
-projects/tiltsecret/sql/                   device_profiles + tilt_vault schema
-projects/chirpdrop/src/ChirpDrop.java      acoustic modem: modulator + receiver
-```
+**Live:** **[tiltsecret.vercel.app](https://tiltsecret.vercel.app)** ·
+**APK:** **[dist/tiltsecret-1.2.0.apk](dist/tiltsecret-1.2.0.apk)** ·
+**Docs vault:** [Google Drive](https://drive.google.com/drive/folders/1k0p0k1Cl3TwS7v8Zinb_FBaP7aRV05uS)
 
-Build (no dependencies, JDK 8+):
+![The wallpaper, the same file seen from the viewing position, and the Android app](media/hero.jpg)
+
+---
+
+## TiltSecret
+
+Lay the phone flat and it is softly striped noise. Put your eye down by the charging port and the
+message **stands up off the glass** — correct proportions, correct kerning, floating above the desk.
+
+The wallpaper is pre-distorted by the same projective map that the eye inverts, so the message only
+resolves from one place in space. Everything below is hand-rolled:
+
+| stage | what it does | file |
+|---|---|---|
+| glyphs | 5 × 7 bit-packed font, 66 glyphs | `GlyphFont.java` |
+| layout | greedy word wrap, auto-fitted glyph scale | `Canvas.java` |
+| camouflage | multi-source BFS distance field → contour bands | `DistanceField.java` |
+| optics | inverse ray/plane projection, 2 × 2 supersampling | `Projector.java` |
+| palette | five themes, four colours each | `Theme.java` |
+| output | raw little-endian 24-bit BMP writer | `BmpWriter.java` |
+| pipeline | the whole chain, shared by CLI and app | `Renderer.java` |
+| front-ends | console CLI + Android activity | `TiltSecret.java`, `android/` |
+
+### Run it
 
 ```bash
 javac -d out projects/tiltsecret/src/brainstorm/tilt/*.java
 java  -cp out brainstorm.tilt.TiltSecret "STAY CURIOUS" --out secret.bmp
+#   device      : 1080 x 2400 px  (70.0 x 155.0 mm)
+#   tilt        : 16.26 deg at the port, 7.25 deg at the top
+#   canvas      : 900 x 581 px (ideal height 581)
+#   billboard   : 45.21 mm tall
+#   ink pixels  : 22608 / 522900, max BFS distance 512
+#   output      : secret.bmp  (7776054 bytes, 3240-byte stride)
+```
 
+`--help` lists the optics knobs (`--wmm/--hmm` glass size, `--d/--h` eye position, `--theme`,
+`--samples`, `--calibrate`, `--sql`). Set the BMP as the lock screen with *original / do not crop*,
+then look along the glass from the port side.
+
+### The Android app
+
+`projects/tiltsecret/android` is a real APK, not a demo shell: type a message, cycle themes,
+render at the device's own pixel size on a background thread, hand the bitmap to
+`WallpaperManager`, or save the `.bmp` — byte-identical to the CLI's output because both call the
+same `Renderer`.
+
+| | |
+|---|---|
+| package | `brainstorm.tiltsecret` 1.2.0 (code 1) |
+| requirements | Android 5.0+ (minSdk 21, targetSdk 33) |
+| permission | `SET_WALLPAPER` (normal) |
+| signing | v1 + v2 + v3, RSA-2048, self-signed |
+| artefact | `dist/tiltsecret-1.2.0.apk` — 29 007 B, sha256 `b2e0d824c7de94410bf3933d409994bcc830f993882b2ba27d3a445bb67adf67` |
+
+Install: enable *install unknown apps* for your browser or file manager, open the APK, then look
+along the glass from the charging port.
+
+### Building the APK without Android Studio
+
+There is no Android SDK here, and no Gradle. `tools/apk/build_apk.py` builds the package from this
+repository alone:
+
+```
+ECJ → .class   →   D8 → classes.dex   →   axml.py → binary AndroidManifest.xml
+               →   zip   →   apksig (v1+v2+v3)   →   verify
+```
+
+The app is compiled against hand-written framework stubs
+(`projects/tiltsecret/android/stubs`) that mirror the real Android signatures; the stubs are never
+packaged, and the build checks the dex and the manifest before it signs anything. See
+[`tools/apk/README.md`](tools/apk/README.md) for the four jars/tools it needs and the exact
+commands. The app has no resources, so the manifest is the only binary XML in the APK — and the
+launcher shows the default Android icon.
+
+---
+
+## ChirpDrop
+
+An acoustic modem: type a message, play a sound, and another phone (or the same one, later) hears
+the bytes in the room. 16 kHz mono, binary FSK with 1200 Hz = 0 and 2400 Hz = 1 (the preamble rides
+1800 Hz), 640 samples per symbol — 25 baud — phase-continuous synthesis, Hamming(7,4) forward error
+correction (each byte is two codewords, 14 symbols), a Barker-7 sync word after a 16-symbol
+preamble, one Goertzel bin per candidate tone, and RIFF read/write by hand.
+
+```bash
 javac -d out projects/chirpdrop/src/ChirpDrop.java
 java  -cp out ChirpDrop encode "SEC-KEY:77A9-F012" out.wav
-java  -cp out ChirpDrop decode recording.wav
+java  -cp out ChirpDrop decode out.wav
+java  -cp out ChirpDrop selftest --noise 4000     # end-to-end, with noise
 ```
+
+```
+payload   "SEC-KEY:77A9-F012"
+waveform  transmission.wav  184960 samples  11.56 s
+clean     "SEC-KEY:77A9-F012"  (0 repairs, preamble SNR ratio 1.47E13)
++noise4000  "SEC-KEY:77A9-F012"  (0 repairs)
+SUCCESS: bit-exact round trip, zero data loss.
+```
+
+---
+
+## Verification
+
+Everything here was measured on this machine, not estimated:
+
+| check | result |
+|---|---|
+| Desktop render, 1080 × 2400, `"STAY CURIOUS"` | 7 776 054 B, stride 3240, 0.37 s, 22 608 ink px, max BFS 512 |
+| Render after the `Renderer` refactor | **byte-identical** to the archived release BMP |
+| Calibration render, 540 × 1200 | byte-identical to the Java build before the refactor |
+| ChirpDrop round trip | payload exact clean and at ±4000 noise; all 112 single-bit repairs recover |
+| Java vs Python modulator | same length, max 1 LSB per sample; each decodes the other's audio |
+| APK signature | `v1 ✓ v2 ✓ v3 ✓` verified by apksig |
+| APK manifest | `aapt2 dump badging` reads package, version, SDKs, permission, launchable activity |
+| dex contents | 19 classes, all `brainstorm.*`; zero `android.*` framework stubs packaged |
+
+---
+
+## Repository layout
+
+```
+projects/tiltsecret/src/brainstorm/tilt/     the engine (8 classes, no dependencies)
+projects/tiltsecret/android/                 manifest, activity, framework stubs
+projects/tiltsecret/sql/device_vault.sql     device_profiles + tilt_vault schema, sample rows
+projects/chirpdrop/src/ChirpDrop.java        the acoustic modem, one file
+tools/apk/                                   SDK-free APK builder (AXML encoder, signer, script)
+site/build_site.py                           generates the deployed page in docs/
+docs/                                        what Vercel serves: the landing page + renders
+dist/                                        the signed APK
+media/                                       renders used by the README and the site
+```
+
+Documentation beyond this README — deep dives, protocol references, briefs, verification logs,
+release artefacts, the reference implementations in Python — lives in the
+[Drive vault](https://drive.google.com/drive/folders/1k0p0k1Cl3TwS7v8Zinb_FBaP7aRV05uS), with a
+two-file summary in OneDrive.
+
+## License
+
+MIT — do what you like, anamorphic illusions included.

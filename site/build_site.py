@@ -238,8 +238,8 @@ def main():
 
   <div class="grid" style="margin-top:26px">
     <div class="card"><h3>sculpt</h3>
-      <p>Soft halo, solid ink. Same 79% as the original, without the hard hexagon — the letters look
-      printed rather than plotted.</p>
+      <p>Soft halo, solid ink: 75% stroke contrast where the original had 79%, and no hard hexagon
+      — the letters look printed rather than plotted.</p>
       <p style="margin-top:14px"><a class="inline" href="wallpapers/sculpt-1080x2400.png" download>1080 × 2400 PNG · {wall_kb["sculpt"]}</a></p></div>
     <div class="card"><h3>dusk</h3>
       <p>The ink is diced into 8 px horizontal bands. From the eye the bands are compressed below a

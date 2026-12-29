@@ -27,6 +27,23 @@ anywhere you like and watch the message stand up or smear back into the stripes.
     `×1.00` at the design eye, `×0.92` leaning back a tenth, `×2.00` at twice the eye height,
     `×3.34` at four times.
 
+### Added — three camouflage calibres (1.3 engine)
+- **`Theme.java` grew two knobs**: `comb` dices the letters into horizontal bands (merged below a
+  pixel from the eye, dashes from everywhere else) and `softBand` replaces the hard contour rings
+  with a continuous falloff — an embossed halo instead of a hexagon.
+- **Three new themes**: `sculpt` (soft halo, solid ink), `dusk` (soft halo, 8 px dicing), `veil`
+  (soft halo, ink at the background's luminance). The five 1.2.3 themes are untouched —
+  `--theme paper` still writes the byte-identical 7 776 054-byte file.
+- **Measured, not asserted**: `tools/preview/make_calibres.py` renders each calibre at 1080 × 2400,
+  renders the view from the design eye, and reports the stroke contrast both ways —
+  `slate 79% / 79%`, `sculpt 75% / 75%`, `dusk 39% / 38%`, `veil 18% / 17%`. Glance and reveal
+  agree to a tenth in every row, because the projection preserves contrast: hiding better and
+  showing quieter are the same dial. That table is now on the landing page.
+- **Wallpapers you can use today**: `docs/wallpapers/{sculpt,dusk,veil}-1080x2400.png`, 460 / 490 /
+  370 KB, no APK required. The comparison sheet is `media/calibres.png`.
+- `check_illusion_js.py --themes a,b,c` now proves the JavaScript demo is pixel-identical to the
+  Java engine for **every** theme it offers, not just the default one.
+
 ### Fixed
 - **`--h` could not be used.** `TiltSecret.main()` treated any `-h`/`--h` key as the help switch, so
   the flag documented as the eye height printed the usage text and exited. Now only a bare `-h` is

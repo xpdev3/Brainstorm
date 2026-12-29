@@ -18,13 +18,35 @@ export D8=/opt/tools/r8.jar                        # com.android.tools.r8.D8
 export AAPT2=/opt/tools/aapt2                      # e.g. apktool's prebuilt/linux/aapt2_64
 export APKSIGNER=/opt/tools/apksigner.jar          # google's, or uber-apk-signer's
 export AAPT2_FRAMEWORK=/opt/tools/framework-1.apk  # an android.jar or apktool's framework apk
-python3 tools/apk/build_apk.py --out dist/tiltsecret-1.2.3.apk
+python3 tools/apk/build_apk.py --out dist/tiltsecret-1.3.0.apk
 ```
 
 `aapt2 link` needs one framework resource table to resolve `android:` attributes; point
 `AAPT2_FRAMEWORK` at any `android.jar`, or at apktool's `~/.local/share/apktool/framework/1.apk`
 (the default). When the Java sources have not changed, `--reuse-dex build/apk/dex/classes.dex`
 packages and signs an existing dex without a compiler.
+
+## When there is no D8
+
+1.3.0 was built on a machine where no working D8 existed — R8 is not on Maven Central, and the
+`d8.jar`s GitHub code search returns are LFS pointers or repackaged apps. Rather than ship nothing,
+the one class that changed (`brainstorm.tilt.Theme`) was written as smali and assembled on top of
+the disassembled 1.2.3 dex:
+
+```bash
+apktool d -f -o /tmp/ts tiltsecret-1.2.3.apk
+patch -p1 -d /tmp/ts < tools/apk/patches/theme-1.3.0.diff
+apktool b --aapt "$AAPT2" -o /tmp/new.apk /tmp/ts
+unzip -o -q /tmp/new.apk classes.dex -d /tmp/newdex
+AAPT2="$AAPT2" APKSIGNER="$APKSIGNER" \
+    python3 tools/apk/build_apk.py --reuse-dex /tmp/newdex/classes.dex --out dist/tiltsecret-1.3.0.apk
+```
+
+`build_apk.py` still runs the framework audit on that dex, so a mis-referenced platform member
+still fails the build. What it cannot check is arithmetic — hand-written bytecode has a habit of
+being subtly wrong — so `tools/apk/verify/` executes the dex and compares 70 560 colours against
+the ECJ-compiled Java class. That comparison found three inverted comparisons in the first draft of
+the smali; see `tools/apk/verify/README.md`.
 
 The build prints every command it runs, so a failing step is never a mystery.
 

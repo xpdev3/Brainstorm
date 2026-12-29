@@ -49,8 +49,8 @@ STUB_SRC = PROJECT / "android" / "stubs"
 MANIFEST = PROJECT / "android" / "AndroidManifest.xml"
 
 APP_ID = "brainstorm.tiltsecret"
-VERSION = "1.2.3"
-VERSION_CODE = 4
+VERSION = "1.3.0"
+VERSION_CODE = 5
 MIN_API = 21
 
 KEYSTORE_ALIAS = "tiltsecret"

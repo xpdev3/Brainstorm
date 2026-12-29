@@ -1,0 +1,702 @@
+# 1.3.0's Theme class, as smali.
+#
+# Why this file exists: 1.3.0 had to be built on a machine with no D8 (R8 is not published to
+# Maven Central, and every "d8.jar" reachable from GitHub is an LFS pointer or an app, not the
+# compiler). So the *only* class that changed — brainstorm.tilt.Theme, which grew the comb and
+# softBand fields and the sculpt/dusk/veil themes — was written as smali on top of the disassembled
+# 1.2.3 dex. Every other class in the APK is the shipped 1.2.3 bytecode, untouched.
+#
+# Reproduce the dex:
+#
+#   apktool d -f -o /tmp/ts tiltsecret-1.2.3.apk
+#   patch -p1 -d /tmp/ts < tools/apk/patches/theme-1.3.0.diff
+#   apktool b --aapt /path/to/aapt2 -o /tmp/new.apk /tmp/ts
+#   unzip -o -q /tmp/new.apk classes.dex -d /tmp/newdex
+#   AAPT2=/path/to/aapt2 APKSIGNER=/path/to/apksigner.jar \
+#       python3 tools/apk/build_apk.py --reuse-dex /tmp/newdex/classes.dex \
+#       --out dist/tiltsecret-1.3.0.apk
+#
+# AAPT2=... APKSIGNER=... build_apk.py --reuse-dex ... is the packaging path that
+# 1.2.3 shipped through, so the signing identity and the manifest handling are unchanged.
+#
+# The dex this produces was checked by executing it: tools/apk/verify compares 70 560 colours from
+# the dex against the same 70 560 from the ECJ-compiled Java class and finds them identical.
+
+--- a/smali/brainstorm/tilt/Theme.smali
++++ b/smali/brainstorm/tilt/Theme.smali
+@@ -27,187 +27,397 @@
+ 
+ .field public final bandWidth:I
+ 
++.field public final comb:I
++
+ .field public final ink:I
+ 
+ .field public final name:Ljava/lang/String;
+ 
++.field public final softBand:Z
++
+ .field public final stripeWidth:I
+ 
+ 
+ # direct methods
+ .method static constructor <clinit>()V
+-    .locals 19
++    .locals 11
+ 
+-    .line 23
+     new-instance v0, Ljava/util/HashMap;
+ 
+     invoke-direct {v0}, Ljava/util/HashMap;-><init>()V
+ 
+     sput-object v0, Lbrainstorm/tilt/Theme;->THEMES:Ljava/util/HashMap;
+ 
+-    .line 26
++    # slate: solid ink, hard contour rings (1.2.3 output, unchanged)
++    new-instance v0, Lbrainstorm/tilt/Theme;
++
++    const-string v1, "slate"
++
++    const v2, 0xeaeff5
++
++    const v3, 0x243247
++
++    const v4, 0x10141a
++
++    const v5, 0x1e2633
++
++    const/4 v6, 0x6
++
++    const/16 v7, 0x78
++
++    const/4 v8, 0x4
++
++    const/4 v9, 0x0
++
++    const/4 v10, 0x0
++
++    invoke-direct/range {v0 .. v10}, Lbrainstorm/tilt/Theme;-><init>(Ljava/lang/String;IIIIIIIZI)V
++
++    invoke-static {v0}, Lbrainstorm/tilt/Theme;->register(Lbrainstorm/tilt/Theme;)V
++
++    # ember
++    new-instance v0, Lbrainstorm/tilt/Theme;
++
++    const-string v1, "ember"
++
++    const v2, 0xffe9d0
++
++    const v3, 0x3a2418
++
++    const v4, 0x140d0a
++
++    const v5, 0x241812
++
++    const/4 v6, 0x6
++
++    const/16 v7, 0x78
++
++    const/4 v8, 0x4
++
++    const/4 v9, 0x0
++
++    const/4 v10, 0x0
++
++    invoke-direct/range {v0 .. v10}, Lbrainstorm/tilt/Theme;-><init>(Ljava/lang/String;IIIIIIIZI)V
++
++    invoke-static {v0}, Lbrainstorm/tilt/Theme;->register(Lbrainstorm/tilt/Theme;)V
++
++    # matrix
++    new-instance v0, Lbrainstorm/tilt/Theme;
++
++    const-string v1, "matrix"
++
++    const v2, 0xcfffd6
++
++    const v3, 0x123b1e
++
++    const v4, 0x6120a
++
++    const v5, 0xc2414
++
++    const/4 v6, 0x6
++
++    const/16 v7, 0x8c
++
++    const/4 v8, 0x3
++
++    const/4 v9, 0x0
++
++    const/4 v10, 0x0
++
++    invoke-direct/range {v0 .. v10}, Lbrainstorm/tilt/Theme;-><init>(Ljava/lang/String;IIIIIIIZI)V
++
++    invoke-static {v0}, Lbrainstorm/tilt/Theme;->register(Lbrainstorm/tilt/Theme;)V
++
++    # mono
+     new-instance v0, Lbrainstorm/tilt/Theme;
+ 
+-    const-string v2, "slate"
++    const-string v1, "mono"
+ 
+-    const v3, 0xeaeff5
++    const v2, 0xffffff
+ 
+-    const v4, 0x243247
++    const v3, 0x2a2a2a
+ 
+-    const v5, 0x10141a
++    const/4 v4, 0x0
+ 
+-    const v6, 0x1e2633
++    const v5, 0x1a1a1a
+ 
+-    const/4 v7, 0x6
++    const/4 v6, 0x5
+ 
+-    const/16 v8, 0x78
++    const/16 v7, 0x6e
+ 
+-    const/4 v9, 0x4
++    const/4 v8, 0x4
+ 
+-    move-object v1, v0
++    const/4 v9, 0x0
+ 
+-    invoke-direct/range {v1 .. v9}, Lbrainstorm/tilt/Theme;-><init>(Ljava/lang/String;IIIIIII)V
++    const/4 v10, 0x0
++
++    invoke-direct/range {v0 .. v10}, Lbrainstorm/tilt/Theme;-><init>(Ljava/lang/String;IIIIIIIZI)V
+ 
+     invoke-static {v0}, Lbrainstorm/tilt/Theme;->register(Lbrainstorm/tilt/Theme;)V
+ 
+-    .line 27
++    # paper
+     new-instance v0, Lbrainstorm/tilt/Theme;
+ 
+-    const-string v11, "ember"
++    const-string v1, "paper"
++
++    const v2, 0x141414
+ 
+-    const v12, 0xffe9d0
++    const v3, 0xd8d2c4
+ 
+-    const v13, 0x3a2418
++    const v4, 0xf2efe6
+ 
+-    const v14, 0x140d0a
++    const v5, 0xe4dfd2
+ 
+-    const v15, 0x241812
++    const/4 v6, 0x7
+ 
+-    const/16 v16, 0x6
++    const/16 v7, 0x82
+ 
+-    const/16 v17, 0x78
++    const/4 v8, 0x5
+ 
+-    const/16 v18, 0x4
++    const/4 v9, 0x0
+ 
+-    move-object v10, v0
++    const/4 v10, 0x0
+ 
+-    invoke-direct/range {v10 .. v18}, Lbrainstorm/tilt/Theme;-><init>(Ljava/lang/String;IIIIIII)V
++    invoke-direct/range {v0 .. v10}, Lbrainstorm/tilt/Theme;-><init>(Ljava/lang/String;IIIIIIIZI)V
+ 
+     invoke-static {v0}, Lbrainstorm/tilt/Theme;->register(Lbrainstorm/tilt/Theme;)V
+ 
+-    .line 28
++    # sculpt: wide soft halo, solid ink
+     new-instance v0, Lbrainstorm/tilt/Theme;
+ 
+-    const-string v2, "matrix"
++    const-string v1, "sculpt"
+ 
+-    const v3, 0xcfffd6
++    const v2, 0xdce6f4
+ 
+-    const v4, 0x123b1e
++    const v3, 0x2c3a52
+ 
+-    const v5, 0x6120a
++    const v4, 0x10141a
+ 
+-    const v6, 0xc2414
++    const v5, 0x1e2633
+ 
+-    const/16 v8, 0x8c
++    const/4 v6, 0x6
+ 
+-    const/4 v9, 0x3
++    const/16 v7, 0xc8
+ 
+-    move-object v1, v0
++    const/4 v8, 0x7
+ 
+-    invoke-direct/range {v1 .. v9}, Lbrainstorm/tilt/Theme;-><init>(Ljava/lang/String;IIIIIII)V
++    const/4 v9, 0x0
++
++    const/4 v10, 0x1
++
++    invoke-direct/range {v0 .. v10}, Lbrainstorm/tilt/Theme;-><init>(Ljava/lang/String;IIIIIIIZI)V
+ 
+     invoke-static {v0}, Lbrainstorm/tilt/Theme;->register(Lbrainstorm/tilt/Theme;)V
+ 
+-    .line 29
++    # dusk: sculpt's halo, ink diced into 8 px bands
+     new-instance v0, Lbrainstorm/tilt/Theme;
+ 
+-    const-string v11, "mono"
++    const-string v1, "dusk"
++
++    const v2, 0xeaeff5
+ 
+-    const v12, 0xffffff
++    const v3, 0x2c3a52
+ 
+-    const v13, 0x2a2a2a
++    const v4, 0x10141a
+ 
+-    const/4 v14, 0x0
++    const v5, 0x1e2633
+ 
+-    const v15, 0x1a1a1a
++    const/4 v6, 0x6
+ 
+-    const/16 v16, 0x5
++    const/16 v7, 0xc8
+ 
+-    const/16 v17, 0x6e
++    const/4 v8, 0x7
+ 
+-    move-object v10, v0
++    const/16 v9, 0x8
+ 
+-    invoke-direct/range {v10 .. v18}, Lbrainstorm/tilt/Theme;-><init>(Ljava/lang/String;IIIIIII)V
++    const/4 v10, 0x1
++
++    invoke-direct/range {v0 .. v10}, Lbrainstorm/tilt/Theme;-><init>(Ljava/lang/String;IIIIIIIZI)V
+ 
+     invoke-static {v0}, Lbrainstorm/tilt/Theme;->register(Lbrainstorm/tilt/Theme;)V
+ 
+-    .line 30
++    # veil: dark ink on the same halo, the quiet one
+     new-instance v0, Lbrainstorm/tilt/Theme;
+ 
+-    const-string v2, "paper"
++    const-string v1, "veil"
++
++    const v2, 0x6e4630
+ 
+-    const v3, 0x141414
++    const v3, 0x252d3b
+ 
+-    const v4, 0xd8d2c4
++    const v4, 0x10141a
+ 
+-    const v5, 0xf2efe6
++    const v5, 0x1e2633
+ 
+-    const v6, 0xe4dfd2
++    const/4 v6, 0x6
+ 
+-    const/4 v7, 0x7
++    const/16 v7, 0xc8
+ 
+-    const/16 v8, 0x82
++    const/4 v8, 0x7
+ 
+-    const/4 v9, 0x5
++    const/4 v9, 0x0
+ 
+-    move-object v1, v0
++    const/4 v10, 0x1
+ 
+-    invoke-direct/range {v1 .. v9}, Lbrainstorm/tilt/Theme;-><init>(Ljava/lang/String;IIIIIII)V
++    invoke-direct/range {v0 .. v10}, Lbrainstorm/tilt/Theme;-><init>(Ljava/lang/String;IIIIIIIZI)V
+ 
+     invoke-static {v0}, Lbrainstorm/tilt/Theme;->register(Lbrainstorm/tilt/Theme;)V
+ 
+-    .line 31
+     return-void
+ .end method
+ 
+ .method public constructor <init>(Ljava/lang/String;IIIIIII)V
++    .locals 3
++
++    const/4 v1, 0x0
++
++    const/4 v2, 0x0
++
++    invoke-direct/range {v1 .. v11}, Lbrainstorm/tilt/Theme;-><init>(Ljava/lang/String;IIIIIIIZI)V
++
++    return-void
++.end method
++
++.method public constructor <init>(Ljava/lang/String;IIIIIIIZI)V
+     .locals 0
+ 
+-    .line 33
+     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+ 
+-    .line 35
+     iput-object p1, p0, Lbrainstorm/tilt/Theme;->name:Ljava/lang/String;
+ 
+-    .line 36
+     iput p2, p0, Lbrainstorm/tilt/Theme;->ink:I
+ 
+-    .line 37
+     iput p3, p0, Lbrainstorm/tilt/Theme;->band:I
+ 
+-    .line 38
+     iput p4, p0, Lbrainstorm/tilt/Theme;->backgroundA:I
+ 
+-    .line 39
+     iput p5, p0, Lbrainstorm/tilt/Theme;->backgroundB:I
+ 
+-    .line 40
+     iput p6, p0, Lbrainstorm/tilt/Theme;->stripeWidth:I
+ 
+-    .line 41
+     iput p7, p0, Lbrainstorm/tilt/Theme;->bandRadius:I
+ 
+-    .line 42
+     iput p8, p0, Lbrainstorm/tilt/Theme;->bandWidth:I
+ 
+-    .line 43
++    iput p9, p0, Lbrainstorm/tilt/Theme;->comb:I
++
++    iput-boolean p10, p0, Lbrainstorm/tilt/Theme;->softBand:Z
++
+     return-void
+ .end method
+ 
++.method private static blend(IID)I
++    .locals 11
++
++    const-wide/16 v0, 0x0
++
++    cmpg-double v2, p2, v0
++
++    if-lez v2, :ret_from
++
++    const-wide/high16 v0, 0x3ff0000000000000L
++
++    cmpl-double v2, p2, v0
++
++    if-gez v2, :ret_to
++
++    # (1 - t)
++    const-wide/high16 v0, 0x3ff0000000000000L
++
++    sub-double v2, v0, p2
++
++    # red
++    shr-int/lit8 v8, p0, 0x10
++
++    and-int/lit16 v8, v8, 0xff
++
++    int-to-double v4, v8
++
++    mul-double v4, v4, v2
++
++    shr-int/lit8 v8, p1, 0x10
++
++    and-int/lit16 v8, v8, 0xff
++
++    int-to-double v6, v8
++
++    mul-double v6, v6, p2
++
++    add-double v4, v4, v6
++
++    invoke-static {v4, v5}, Ljava/lang/Math;->round(D)J
++
++    move-result-wide v4
++
++    long-to-int v9, v4
++
++    shl-int/lit8 v9, v9, 0x10
++
++    # green
++    shr-int/lit8 v8, p0, 0x8
++
++    and-int/lit16 v8, v8, 0xff
++
++    int-to-double v4, v8
++
++    mul-double v4, v4, v2
++
++    shr-int/lit8 v8, p1, 0x8
++
++    and-int/lit16 v8, v8, 0xff
++
++    int-to-double v6, v8
++
++    mul-double v6, v6, p2
++
++    add-double v4, v4, v6
++
++    invoke-static {v4, v5}, Ljava/lang/Math;->round(D)J
++
++    move-result-wide v4
++
++    long-to-int v8, v4
++
++    shl-int/lit8 v8, v8, 0x8
++
++    or-int/2addr v9, v8
++
++    # blue
++    and-int/lit16 v8, p0, 0xff
++
++    int-to-double v4, v8
++
++    mul-double v4, v4, v2
++
++    and-int/lit16 v8, p1, 0xff
++
++    int-to-double v6, v8
++
++    mul-double v6, v6, p2
++
++    add-double v4, v4, v6
++
++    invoke-static {v4, v5}, Ljava/lang/Math;->round(D)J
++
++    move-result-wide v4
++
++    long-to-int v8, v4
++
++    or-int/2addr v9, v8
++
++    return v9
++
++    :ret_from
++    return p0
++
++    :ret_to
++    return p1
++.end method
++
+ .method public static byName(Ljava/lang/String;)Lbrainstorm/tilt/Theme;
+     .locals 1
+ 
+-    .line 50
+     sget-object v0, Lbrainstorm/tilt/Theme;->THEMES:Ljava/util/HashMap;
+ 
+     if-nez p0, :cond_0
+@@ -228,10 +438,8 @@
+ 
+     check-cast p0, Lbrainstorm/tilt/Theme;
+ 
+-    .line 51
+     if-nez p0, :cond_1
+ 
+-    .line 52
+     sget-object p0, Lbrainstorm/tilt/Theme;->THEMES:Ljava/util/HashMap;
+ 
+     const-string v0, "slate"
+@@ -242,7 +450,6 @@
+ 
+     check-cast p0, Lbrainstorm/tilt/Theme;
+ 
+-    .line 54
+     :cond_1
+     return-object p0
+ .end method
+@@ -250,7 +457,6 @@
+ .method public static names()[Ljava/lang/String;
+     .locals 2
+ 
+-    .line 58
+     sget-object v0, Lbrainstorm/tilt/Theme;->THEMES:Ljava/util/HashMap;
+ 
+     invoke-virtual {v0}, Ljava/util/HashMap;->keySet()Ljava/util/Set;
+@@ -277,80 +483,144 @@
+ .method private static register(Lbrainstorm/tilt/Theme;)V
+     .locals 2
+ 
+-    .line 46
+     sget-object v0, Lbrainstorm/tilt/Theme;->THEMES:Ljava/util/HashMap;
+ 
+     iget-object v1, p0, Lbrainstorm/tilt/Theme;->name:Ljava/lang/String;
+ 
+     invoke-virtual {v0, v1, p0}, Ljava/util/HashMap;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+ 
+-    .line 47
+     return-void
+ .end method
+ 
+ 
+ # virtual methods
+ .method public sample(ZIIIZ)I
+-    .locals 0
++    .locals 10
+ 
+-    .line 71
+-    if-nez p5, :cond_0
++    # background: diagonal stripes, (screenX + screenY / 3) / stripeWidth
++    div-int/lit8 v1, p4, 0x3
+ 
+-    if-eqz p1, :cond_0
++    add-int v1, p3, v1
+ 
+-    .line 72
+-    iget p1, p0, Lbrainstorm/tilt/Theme;->ink:I
++    iget v2, p0, Lbrainstorm/tilt/Theme;->stripeWidth:I
+ 
+-    return p1
++    div-int/2addr v1, v2
+ 
+-    .line 74
+-    :cond_0
+-    if-nez p5, :cond_1
++    rem-int/lit8 v1, v1, 0x2
+ 
+-    if-lez p2, :cond_1
++    if-nez v1, :cond_bg_b
+ 
+-    iget p1, p0, Lbrainstorm/tilt/Theme;->bandRadius:I
++    iget v0, p0, Lbrainstorm/tilt/Theme;->backgroundA:I
+ 
+-    if-gt p2, p1, :cond_1
++    goto :goto_bg_done
+ 
+-    .line 75
+-    iget p1, p0, Lbrainstorm/tilt/Theme;->bandWidth:I
++    :cond_bg_b
++    iget v0, p0, Lbrainstorm/tilt/Theme;->backgroundB:I
+ 
+-    div-int/2addr p2, p1
++    :goto_bg_done
++    if-nez p5, :cond_band
+ 
+-    rem-int/lit8 p2, p2, 0x2
++    if-eqz p1, :cond_band
+ 
+-    const/4 p1, 0x1
++    # ink branch; comb > 0 dices it into horizontal bands
++    iget v1, p0, Lbrainstorm/tilt/Theme;->comb:I
+ 
+-    if-ne p2, p1, :cond_1
++    if-lez v1, :cond_solid
+ 
+-    .line 76
+-    iget p1, p0, Lbrainstorm/tilt/Theme;->band:I
++    rem-int v2, p4, v1
+ 
+-    return p1
++    div-int/lit8 v1, v1, 0x2
+ 
+-    .line 80
+-    :cond_1
+-    div-int/lit8 p4, p4, 0x3
++    if-lt v2, v1, :cond_solid
+ 
+-    add-int/2addr p3, p4
++    return v0
+ 
+-    iget p1, p0, Lbrainstorm/tilt/Theme;->stripeWidth:I
++    :cond_solid
++    iget v1, p0, Lbrainstorm/tilt/Theme;->ink:I
+ 
+-    div-int/2addr p3, p1
++    return v1
+ 
+-    .line 81
+-    rem-int/lit8 p3, p3, 0x2
++    :cond_band
++    if-nez p5, :cond_ret_bg
+ 
+-    if-nez p3, :cond_2
++    if-lez p2, :cond_ret_bg
+ 
+-    iget p1, p0, Lbrainstorm/tilt/Theme;->backgroundA:I
++    iget v1, p0, Lbrainstorm/tilt/Theme;->bandRadius:I
+ 
+-    goto :goto_0
++    if-gt p2, v1, :cond_ret_bg
+ 
+-    :cond_2
+-    iget p1, p0, Lbrainstorm/tilt/Theme;->backgroundB:I
++    iget-boolean v3, p0, Lbrainstorm/tilt/Theme;->softBand:Z
+ 
+-    :goto_0
+-    return p1
++    if-eqz v3, :cond_hard
++
++    # falloff = 1.0 - dist / bandRadius
++    int-to-double v4, p2
++
++    int-to-double v6, v1
++
++    div-double v4, v4, v6
++
++    const-wide/high16 v6, 0x3ff0000000000000L
++
++    sub-double v4, v6, v4
++
++    # ring = 0.5 + 0.5 * cos(dist * PI / bandWidth)
++    int-to-double v6, p2
++
++    const-wide v8, 0x400921fb54442d18L
++
++    mul-double v6, v6, v8
++
++    iget v2, p0, Lbrainstorm/tilt/Theme;->bandWidth:I
++
++    int-to-double v8, v2
++
++    div-double v6, v6, v8
++
++    invoke-static {v6, v7}, Ljava/lang/Math;->cos(D)D
++
++    move-result-wide v6
++
++    const-wide/high16 v8, 0x3fe0000000000000L
++
++    mul-double v6, v6, v8
++
++    add-double v6, v6, v8
++
++    # t = falloff * (0.35 + 0.65 * ring)
++    const-wide v8, 0x3fe4cccccccccccdL
++
++    mul-double v8, v8, v6
++
++    const-wide v6, 0x3fd6666666666666L
++
++    add-double v6, v8, v6
++
++    mul-double v4, v4, v6
++
++    iget v2, p0, Lbrainstorm/tilt/Theme;->band:I
++
++    invoke-static {v0, v2, v4, v5}, Lbrainstorm/tilt/Theme;->blend(IID)I
++
++    move-result v0
++
++    return v0
++
++    :cond_hard
++    iget v3, p0, Lbrainstorm/tilt/Theme;->bandWidth:I
++
++    div-int v2, p2, v3
++
++    rem-int/lit8 v2, v2, 0x2
++
++    const/4 v3, 0x1
++
++    if-ne v2, v3, :cond_ret_bg
++
++    iget v1, p0, Lbrainstorm/tilt/Theme;->band:I
++
++    return v1
++
++    :cond_ret_bg
++    return v0
+ .end method

@@ -26,14 +26,19 @@
 
     /* Palettes are a direct copy of brainstorm.tilt.Theme. */
     var THEMES = {
-        slate:  { ink: 0xEAEFF5, band: 0x243247, a: 0x10141A, b: 0x1E2633, stripe: 6, radius: 120, bandWidth: 4, label: "slate" },
-        ember:  { ink: 0xFFE9D0, band: 0x3A2418, a: 0x140D0A, b: 0x241812, stripe: 6, radius: 120, bandWidth: 4, label: "ember" },
-        matrix: { ink: 0xCFFFD6, band: 0x123B1E, a: 0x06120A, b: 0x0C2414, stripe: 6, radius: 140, bandWidth: 3, label: "matrix" },
-        mono:   { ink: 0xFFFFFF, band: 0x2A2A2A, a: 0x000000, b: 0x1A1A1A, stripe: 5, radius: 110, bandWidth: 4, label: "mono" },
-        paper:  { ink: 0x141414, band: 0xD8D2C4, a: 0xF2EFE6, b: 0xE4DFD2, stripe: 7, radius: 130, bandWidth: 5, label: "paper" }
+        /* 1.2.3 themes: hard contour rings, solid ink. */
+        slate:  { ink: 0xEAEFF5, band: 0x243247, a: 0x10141A, b: 0x1E2633, stripe: 6, radius: 120, bandWidth: 4, comb: 0, softBand: false },
+        ember:  { ink: 0xFFE9D0, band: 0x3A2418, a: 0x140D0A, b: 0x241812, stripe: 6, radius: 120, bandWidth: 4, comb: 0, softBand: false },
+        matrix: { ink: 0xCFFFD6, band: 0x123B1E, a: 0x06120A, b: 0x0C2414, stripe: 6, radius: 140, bandWidth: 3, comb: 0, softBand: false },
+        mono:   { ink: 0xFFFFFF, band: 0x2A2A2A, a: 0x000000, b: 0x1A1A1A, stripe: 5, radius: 110, bandWidth: 4, comb: 0, softBand: false },
+        paper:  { ink: 0x141414, band: 0xD8D2C4, a: 0xF2EFE6, b: 0xE4DFD2, stripe: 7, radius: 130, bandWidth: 5, comb: 0, softBand: false },
+        /* 1.3 calibres: soft halo, and three ink treatments from loud to invisible. */
+        sculpt: { ink: 0xDCE6F4, band: 0x2C3A52, a: 0x10141A, b: 0x1E2633, stripe: 6, radius: 200, bandWidth: 7, comb: 0, softBand: true },
+        dusk:   { ink: 0xEAEFF5, band: 0x2C3A52, a: 0x10141A, b: 0x1E2633, stripe: 6, radius: 200, bandWidth: 7, comb: 8, softBand: true },
+        veil:   { ink: 0x6E4630, band: 0x252D3B, a: 0x10141A, b: 0x1E2633, stripe: 6, radius: 200, bandWidth: 7, comb: 0, softBand: true }
     };
 
-    var THEME_ORDER = ["slate", "ember", "matrix", "mono", "paper"];
+    var THEME_ORDER = ["slate", "sculpt", "dusk", "veil", "ember", "matrix", "mono", "paper"];
     var OFF_PHONE = 0x07080A;
 
     /*
@@ -41,17 +46,35 @@
      * `outside` means the sample missed the virtual canvas, in which case the ink and the contour
      * band are suppressed but the camouflage stripes still paint — exactly as in Java.
      */
+    function blend(from, to, t) {
+        if (t <= 0) { return from; }
+        if (t >= 1) { return to; }
+        var r = Math.round(((from >> 16) & 0xFF) * (1 - t) + ((to >> 16) & 0xFF) * t);
+        var g = Math.round(((from >> 8) & 0xFF) * (1 - t) + ((to >> 8) & 0xFF) * t);
+        var b = Math.round((from & 0xFF) * (1 - t) + (to & 0xFF) * t);
+        return (r << 16) | (g << 8) | b;
+    }
+
     function sample(theme, isInk, dist, px, py, outside) {
+        var diagonal = Math.floor((px + Math.floor(py / 3)) / theme.stripe);
+        var background = (diagonal % 2 === 0) ? theme.a : theme.b;
         if (!outside && isInk) {
+            if (theme.comb > 0) {
+                return (py % theme.comb) < (theme.comb / 2) ? theme.ink : background;
+            }
             return theme.ink;
         }
         if (!outside && dist > 0 && dist <= theme.radius) {
+            if (theme.softBand) {
+                var falloff = 1 - dist / theme.radius;
+                var ring = 0.5 + 0.5 * Math.cos((dist * Math.PI) / theme.bandWidth);
+                return blend(background, theme.band, falloff * (0.35 + 0.65 * ring));
+            }
             if (((dist / theme.bandWidth) | 0) % 2 === 1) {
                 return theme.band;
             }
         }
-        var diagonal = Math.floor((px + Math.floor(py / 3)) / theme.stripe);
-        return (diagonal % 2 === 0) ? theme.a : theme.b;
+        return background;
     }
 
     /* Projector.toSource(): glass (mm, y counted from the port) -> billboard (0..1, 0..1). */
@@ -391,6 +414,7 @@
         THEMES: THEMES,
         THEME_ORDER: THEME_ORDER,
         sample: sample,
+        blend: blend,
         toSource: toSource,
         fromSource: fromSource,
         render: render,

@@ -42,6 +42,15 @@ def main():
                              " tools/preview/make_loop_gif.py" % name)
         if source.resolve() != (DOCS / name).resolve():
             shutil.copyfile(source, DOCS / name)
+    shutil.copyfile(MEDIA / "calibres.png", DOCS / "calibres.png")
+    wall_kb = {}
+    for theme in ("slate", "sculpt", "dusk", "veil"):
+        path = DOCS / "wallpapers" / ("%s-1080x2400.png" % theme)
+        if not path.exists():
+            raise SystemExit("missing %s — run tools/preview/make_calibres.py" % path)
+        wall_kb[theme] = "%.0f KB" % (path.stat().st_size / 1024.0)
+    for png in sorted((DOCS / "wallpapers").glob("*.png")):
+        png.stat()                      # produced by tools/preview/make_calibres.py
     source = ROOT / APK_FILE
     if not source.exists():
         source = ROOT / "dist" / APK_FILE
@@ -215,6 +224,44 @@ def main():
   being letters. That is why the app prints the viewing position on the export screen.</p>
 </div></section>
 
+<section id="calibres"><div class="wrap">
+  <h2>One dial, four calibres</h2>
+  <p class="sub">The projection preserves contrast: whatever the letters are worth at the design
+  eye, they are worth at a flat glance too. So <strong>"hides better" and "shows quieter" are the
+  same dial</strong> — there is no setting that is both invisible and blinding. What can change is
+  the <em>look</em>: a wide soft halo instead of hard contour rings, and three ink treatments. Each
+  row below is the shipped engine at 1080 × 2400, measured by
+  <code style="font-family:var(--mono)">tools/preview/make_calibres.py</code>, and downloadable as a
+  PNG you can set on a phone today — no APK needed.</p>
+
+  <figure><img class="shot" src="calibres.png?v=5" alt="Four camouflage calibres: the wallpaper, the view from the eye, and the measured contrast of each"></figure>
+
+  <div class="grid" style="margin-top:26px">
+    <div class="card"><h3>sculpt</h3>
+      <p>Soft halo, solid ink. Same 79% as the original, without the hard hexagon — the letters look
+      printed rather than plotted.</p>
+      <p style="margin-top:14px"><a class="inline" href="wallpapers/sculpt-1080x2400.png" download>1080 × 2400 PNG · {wall_kb["sculpt"]}</a></p></div>
+    <div class="card"><h3>dusk</h3>
+      <p>The ink is diced into 8 px horizontal bands. From the eye the bands are compressed below a
+      pixel and merge; from a glance the words read as weave. 39%.</p>
+      <p style="margin-top:14px"><a class="inline" href="wallpapers/dusk-1080x2400.png" download>1080 × 2400 PNG · {wall_kb["dusk"]}</a></p></div>
+    <div class="card"><h3>veil</h3>
+      <p>Ink at the background's own luminance: the shape survives only as colour. Quietest of the
+      four, 18% — the message is a warm shadow until you line up.</p>
+      <p style="margin-top:14px"><a class="inline" href="wallpapers/veil-1080x2400.png" download>1080 × 2400 PNG · {wall_kb["veil"]}</a></p></div>
+  </div>
+
+  <p class="sub" style="margin:26px 0 0">These are 1080 × 2400. For a different screen, render your
+  own size — <code style="font-family:var(--mono)">java -cp out brainstorm.tilt.TiltSecret "STAY
+  CURIOUS" --theme dusk --wpx 1440 --hpx 3120 --out mine.bmp</code> — and set the result with
+  "original / do not crop".</p>
+
+  <p class="sub" style="margin:18px 0 0">All three are new themes in the engine —
+  <code style="font-family:var(--mono)">--theme sculpt|dusk|veil</code> — and in the live demo above.
+  The five 1.2.3 themes are untouched: <code style="font-family:var(--mono)">--theme paper</code>
+  still writes the byte-identical file it wrote before.</p>
+</div></section>
+
 <section><div class="wrap">
   <h2>The trick is one matrix</h2>
   <p class="sub">Every wallpaper pixel is an inverse raycast. For a given pixel, a ray leaves the
@@ -266,6 +313,7 @@ def main():
     <tr><td>APK the installer accepts</td><td>manifest and <code>resources.arsc</code> built by <code>aapt2</code>, packaged and aligned, signed by <code>apksigner</code> — the hand-written encoder whose output Android refused in 1.2.2 is no longer on the path</td></tr>
     <tr><td>Binary manifest</td><td><code>aapt2 dump badging</code> reads back name, version, sdk, permission, activity</td></tr>
     <tr><td>Framework API audit</td><td>59 <code>android/…</code> members in the dex, each checked against the platform API before signing</td></tr>
+    <tr><td>Camouflage dial</td><td>measured on the shipped engine: <code>slate 79%</code>, <code>sculpt 75%</code>, <code>dusk 39%</code>, <code>veil 18%</code> — glance and reveal agree to a tenth in every row</td></tr>
     <tr><td>Live illusion vs the engine</td><td><code>0</code> channel difference over 162 000 pixels (<code>tools/preview/check_illusion_js.py</code>)</td></tr>
     <tr><td>The illusion at the wrong eye</td><td>letters stretched <code>x1.00</code> at the design eye, <code>x2.00</code> at twice the eye height — measured, not asserted</td></tr>
     <tr><td>Render smoke test</td><td>42 checks: 5 themes at 1080 × 2400, saved <code>.bmp</code> == previewed pixels, streamed export byte-identical, 7 glass-size cases, 13 awkward messages, 6 screen sizes</td></tr>

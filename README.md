@@ -28,7 +28,7 @@ resolves from one place in space. Everything below is hand-rolled:
 | layout | greedy word wrap, auto-fitted glyph scale | `Canvas.java` |
 | camouflage | multi-source BFS distance field → contour bands | `DistanceField.java` |
 | optics | inverse ray/plane projection, 2 × 2 supersampling | `Projector.java` |
-| palette | five themes, four colours each | `Theme.java` |
+| palette | eight themes (five shipped, three camouflage calibres), four colours each | `Theme.java` |
 | output | raw little-endian 24-bit BMP writer | `BmpWriter.java` |
 | pipeline | the whole chain, shared by CLI and app | `Renderer.java` |
 | front-ends | console CLI + Android activity | `TiltSecret.java`, `android/` |

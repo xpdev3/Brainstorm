@@ -184,8 +184,9 @@ setTimeout(function () {
     if (readout.innerHTML === first) { fail("the eye position never changed — the drift is dead"); }
 
     console.log("[3/4] clicking each theme chip");
-    if (themes.children.length !== 5) {
-        fail("expected 5 theme chips, found " + themes.children.length);
+    var expected = sandbox.TiltIllusion.THEME_ORDER.length;
+    if (themes.children.length !== expected) {
+        fail("expected " + expected + " theme chips, found " + themes.children.length);
     }
     themes.children.forEach(function (button, index) {
         button.listeners.click();
@@ -196,7 +197,7 @@ setTimeout(function () {
             .filter(function (other) { return other.getAttribute("aria-pressed") === "true"; });
         if (others.length) { fail("two chips are active after clicking " + index); }
     });
-    console.log("      five chips, each toggles cleanly, canvas repainted after each");
+    console.log("      " + expected + " chips, each toggles cleanly, canvas repainted after each");
 
     console.log("[4/4] dragging the view");
     var before = readout.innerHTML;

@@ -170,6 +170,8 @@ def main():
     parser.add_argument("--width", type=int, default=270, help="wallpaper check width")
     parser.add_argument("--height", type=int, default=600, help="wallpaper check height")
     parser.add_argument("--theme", default="slate")
+    parser.add_argument("--themes", default=None,
+                        help="comma-separated list: check every one of these themes")
     parser.add_argument("--eye-dist", type=float, default=120.0)
     parser.add_argument("--eye-height", type=float, default=35.0)
     parser.add_argument("--keep", default=None, help="directory for preview PNGs")
@@ -194,30 +196,32 @@ def main():
     failures = []
 
     # ---- stage 1: the wallpaper must equal the Java render, channel by channel ----------------
+    themes = [t.strip() for t in (args.themes.split(",") if args.themes else [args.theme]) if t.strip()]
     with tempfile.TemporaryDirectory() as tmp:
-        print("[1/4] Java: rendering the wallpaper %dx%d, theme %s"
-              % (args.width, args.height, args.theme))
+        print("[1/4] Java: rendering %dx%d for %d theme(s): %s"
+              % (args.width, args.height, len(themes), ", ".join(themes)))
         subprocess.run([java, "-cp", ecj, "org.eclipse.jdt.internal.compiler.batch.Main",
                         "-nowarn", "-proc:none", "-8", "-d", tmp]
                        + [str(p) for p in sorted(ENGINE.glob("*.java"))], check=True)
-        bmp = os.path.join(tmp, "java.bmp")
-        subprocess.run([java, "-cp", tmp, "brainstorm.tilt.TiltSecret", meta["text"],
-                        "--wpx", str(args.width), "--hpx", str(args.height),
-                        "--theme", args.theme, "--d", str(args.eye_dist),
-                        "--h", str(args.eye_height), "--out", bmp],
-                       check=True, stdout=subprocess.DEVNULL)
-        jw, jh, wall_java = read_bmp(bmp)
-        Path(bmp).replace(os.path.join(workdir, "java.bmp"))
-    if (jw, jh) != (args.width, args.height):
-        raise SystemExit("size mismatch from the Java render")
+        for theme in themes:
+            bmp = os.path.join(tmp, "java-%s.bmp" % theme)
+            subprocess.run([java, "-cp", tmp, "brainstorm.tilt.TiltSecret", meta["text"],
+                            "--wpx", str(args.width), "--hpx", str(args.height),
+                            "--theme", theme, "--d", str(args.eye_dist),
+                            "--h", str(args.eye_height), "--out", bmp],
+                           check=True, stdout=subprocess.DEVNULL)
+            Path(bmp).replace(os.path.join(workdir, "java-%s.bmp" % theme))
 
     view_width, view_height = 360, 232
+    view_width, view_height = 360, 232
     frames = [
-        {"id": "wallpaper", "kind": "wallpaper", "width": args.width, "height": args.height,
-         "theme": args.theme, "eyeDist": args.eye_dist, "eyeHeight": args.eye_height, "samples": 2},
-        {"id": "billboard", "kind": "billboard", "width": view_width, "height": view_height,
-         "theme": args.theme, "samples": 2},
+        {"id": "wallpaper-" + theme, "kind": "wallpaper", "width": args.width,
+         "height": args.height, "theme": theme, "eyeDist": args.eye_dist,
+         "eyeHeight": args.eye_height, "samples": 2}
+        for theme in themes
     ]
+    frames.append({"id": "billboard", "kind": "billboard", "width": view_width,
+                   "height": view_height, "theme": args.theme, "samples": 2})
     # The reveal sweep: same angle first, then genuinely different angles.
     sweep = [("design", 1.0, 1.0), ("lean-back-10pc", 1.1, 1.1), ("lean-back-25pc", 1.25, 1.25),
              ("lean-back-60pc", 1.6, 1.6), ("steeper-2x", 1.0, 2.0), ("look-up-4x", 1.1, 4.0)]
@@ -236,11 +240,15 @@ def main():
     def frame(name):
         return Path(workdir, name + ".rgb").read_bytes()
 
-    worst, mean = diff(frame("wallpaper"), wall_java)
-    print("      wallpaper: %d px, max channel diff %d, mean %.4f"
-          % (args.width * args.height, worst, mean))
-    if worst != 0:
-        failures.append("wallpaper: JavaScript and Java disagree by up to %d" % worst)
+    for theme in themes:
+        jw, jh, wall_java = read_bmp(os.path.join(workdir, "java-%s.bmp" % theme))
+        if (jw, jh) != (args.width, args.height):
+            raise SystemExit("size mismatch from the Java render of " + theme)
+        worst, mean = diff(frame("wallpaper-" + theme), wall_java)
+        print("      %-7s wallpaper: %d px, max channel diff %d, mean %.4f"
+              % (theme, args.width * args.height, worst, mean))
+        if worst != 0:
+            failures.append("theme %s: JavaScript and Java disagree by up to %d" % (theme, worst))
 
     # ---- stage 2: the view at the design eye must be the readable billboard -------------------
     reference = frame("billboard")
@@ -292,8 +300,9 @@ def main():
         for name in ["billboard", "view-design"] + ["view-" + s[0] for s in sweep[1:]]:
             (out / (name + ".png")).write_bytes(
                 png_encode(view_width, view_height, frame(name)))
-        (out / "wallpaper.png").write_bytes(png_encode(args.width, args.height, frame("wallpaper")))
-        (out / "wallpaper-java.png").write_bytes(png_encode(jw, jh, wall_java))
+        for theme in themes:
+            (out / ("wallpaper-%s.png" % theme)).write_bytes(
+                png_encode(args.width, args.height, frame("wallpaper-" + theme)))
         print("      previews: %s" % out)
 
     print()

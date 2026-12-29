@@ -52,6 +52,28 @@ look-up-4x      d = 132.0 mm h = 140.0 mm  ->  letter stretch x3.34
   message scores near zero. The verdict is **anisotropy**, the ratio of the vertical to the
   horizontal magnification, because that is what turns letters into non-letters.
 
+## The calibres
+
+```sh
+python3 tools/preview/make_calibres.py          # renders + measures + composes the sheet
+```
+
+Renders `slate`, `sculpt`, `dusk` and `veil` at 1080 × 2400, turns each into a PNG under
+`docs/wallpapers/`, renders the view from the design eye, and measures the stroke contrast in both
+directions:
+
+| theme | at a glance | at the eye | what it is |
+| --- | --- | --- | --- |
+| `slate` | 79.1% | 79.4% | the 1.2.3 look: hard contour rings |
+| `sculpt` | 75.2% | 74.8% | soft halo, solid ink |
+| `dusk` | 38.9% | 37.8% | soft halo, ink diced into 8 px bands |
+| `veil` | 17.8% | 17.2% | soft halo, ink at the background's luminance |
+
+The two columns agree in every row, and that is not a bug in the measurement — it is the geometry.
+The projection maps the glass to the eye one-to-one, so contrast is preserved; a wall of rings or a
+diced stroke can change *what* the eye integrates, not how much contrast is there. "Hides better"
+and "shows quieter" are therefore one dial, and the four rows are four positions on it.
+
 ## The model, stated plainly
 
 `perceive()` is a level pinhole camera at `(0, -d, h)` looking along the phone; the engine's canvas

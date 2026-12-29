@@ -260,8 +260,7 @@
         var frame = 0;
         var running = false;
         var animate = options.static ? false : true;
-        var reduce = global.matchMedia && global.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        if (reduce) { animate = false; }
+        var paused = false;
         var onChange = options.onChange || function () { };
 
         function fit(canvas, context2d, maxWidth) {
@@ -306,12 +305,12 @@
         function tick() {
             if (!running) { return; }
             frame += 1;
-            if (animate && !dragging) {
+            if (animate && !dragging && !paused) {
                 /* 12 s loop: readers start at the design eye, drift up and away, come back. */
                 var phase = (frame % 720) / 720;
                 var swing = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
-                eye.dist = mix(designDist, designDist * 1.35, swing);
-                eye.height = mix(designHeight, designHeight * 4.4, swing);
+                eye.dist = mix(designDist, designDist * 0.85, swing);
+                eye.height = mix(designHeight, designHeight * 5.4, swing);
             }
             if (animate || dragging) { drawView(); }     /* idle: leave the last frame alone */
             if (global.requestAnimationFrame) {
@@ -382,6 +381,8 @@
                     drawView();
                 }
             },
+            /* freeze the drift where it is, without snapping back to the design eye */
+            setPaused: function (value) { paused = !!value; },
             state: function () { return { dist: eye.dist, height: eye.height, theme: themeName }; }
         };
     }

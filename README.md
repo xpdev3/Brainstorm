@@ -6,6 +6,8 @@ speaker.
 
 **Live:** **[tiltsecret.vercel.app](https://tiltsecret.vercel.app)** ·
 **APK:** **[dist/tiltsecret-1.2.0.apk](dist/tiltsecret-1.2.0.apk)** ·
+**Release:** [v1.2.0](https://github.com/xpdev3/Brainstorm/releases/tag/v1.2.0) ·
+**Changelog:** [CHANGELOG.md](CHANGELOG.md) ·
 **Docs vault:** [Google Drive](https://drive.google.com/drive/folders/1k0p0k1Cl3TwS7v8Zinb_FBaP7aRV05uS)
 
 ![The wallpaper, the same file seen from the viewing position, and the Android app](media/hero.jpg)

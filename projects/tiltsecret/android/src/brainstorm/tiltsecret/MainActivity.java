@@ -2,8 +2,13 @@ package brainstorm.tiltsecret;
 
 import android.app.Activity;
 import android.app.WallpaperManager;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.graphics.Bitmap;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.util.DisplayMetrics;
 import android.view.View;
 import android.view.ViewGroup;
@@ -16,7 +21,9 @@ import android.widget.Toast;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
 
+import brainstorm.tilt.GlassSize;
 import brainstorm.tilt.Renderer;
 import brainstorm.tilt.Theme;
 
@@ -27,14 +34,15 @@ import brainstorm.tilt.Theme;
  * the phone-shaped front-end: it renders on a background thread, shows a preview, and hands the
  * bitmap to {@link WallpaperManager}.</p>
  *
- * <p>Physical assumptions are the ones most 6.5" phones share: 70 x 155 mm of glass. The rendered
- * wallpaper is generated at the device's own pixel size, so nothing is ever scaled.</p>
+ * <p>The glass size comes from {@link GlassSize}, which believes the display metrics only when they
+ * describe a plausible phone. Getting it wrong changes the projection and therefore the angle the
+ * message resolves at, so it is measured rather than assumed — see {@code RenderSmokeTest} for the
+ * cases that are rejected.</p>
  */
 public final class MainActivity extends Activity {
 
-    /** Physical glass size of a typical 6.5" phone, in millimetres. */
-    private static final double SCREEN_WIDTH_MM = 70.0;
-    private static final double SCREEN_HEIGHT_MM = 155.0;
+    private static final String STATE_MESSAGE = "tiltsecret.message";
+    private static final String STATE_THEME = "tiltsecret.theme";
 
     private static final int BACKGROUND = 0xFF0B0E13;
     private static final int TEXT_PRIMARY = 0xFFE8EDF4;
@@ -54,8 +62,17 @@ public final class MainActivity extends Activity {
     private int themeIndex;
     private float density = 1f;
 
+    /** Physical glass size used for the projection. */
+    private GlassSize glass = GlassSize.fallback();
+
     private Bitmap lastBitmap;
+    /** The renderer behind {@link #lastBitmap}, reused so "Save .bmp" cannot drift from the preview. */
+    private Renderer lastRenderer;
+    /** Theme name that produced {@link #lastBitmap}. */
+    private String lastTheme = "";
+
     private volatile boolean rendering;
+    private volatile boolean saving;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -64,9 +81,30 @@ public final class MainActivity extends Activity {
 
         DisplayMetrics metrics = getResources().getDisplayMetrics();
         density = metrics.density > 0f ? metrics.density : 1f;
+        glass = GlassSize.fromMetrics(metrics.widthPixels, metrics.heightPixels,
+                metrics.xdpi, metrics.ydpi);
 
         buildUi(metrics);
+        restoreState(savedInstanceState);
         render();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        // Without this, rotating the phone (or any other configuration change) silently threw the
+        // typed message and the chosen theme away and went back to "STAY CURIOUS" / slate.
+        outState.putString(STATE_MESSAGE, messageField.getText().toString());
+        outState.putInt(STATE_THEME, themeIndex);
+    }
+
+    private void restoreState(Bundle saved) {
+        String message = saved == null ? null : saved.getString(STATE_MESSAGE, null);
+        messageField.setText(message == null ? "STAY CURIOUS" : message);
+
+        int savedTheme = saved == null ? 0 : saved.getInt(STATE_THEME, 0);
+        themeIndex = Math.max(0, Math.min(themes.length - 1, savedTheme));
+        themeButton.setText("Theme: " + themes[themeIndex]);
     }
 
     // ------------------------------------------------------------------ UI
@@ -93,7 +131,8 @@ public final class MainActivity extends Activity {
 
         messageField = new EditText(this);
         messageField.setHint("secret message");
-        messageField.setText("STAY CURIOUS");
+        // The app draws its own dark panel, so the framework's default hint grey is invisible here.
+        messageField.setHintTextColor(TEXT_SECONDARY);
         messageField.setTextColor(TEXT_PRIMARY);
         messageField.setTextSize(16f);
         messageField.setSingleLine(true);
@@ -105,7 +144,6 @@ public final class MainActivity extends Activity {
         controls.setPadding(0, dp(10), 0, dp(10));
 
         themeButton = new Button(this);
-        themeButton.setText("Theme: " + themes[themeIndex]);
         themeButton.setTextSize(12f);
         themeButton.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -131,12 +169,13 @@ public final class MainActivity extends Activity {
         preview.setAdjustViewBounds(true);
         preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
         preview.setBackgroundColor(0xFF06080B);
+        preview.setContentDescription("Preview of the striped wallpaper");
         root.addView(preview, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         details = new TextView(this);
         details.setText(metrics.widthPixels + " x " + metrics.heightPixels + " px  |  "
-                + (int) SCREEN_WIDTH_MM + " x " + (int) SCREEN_HEIGHT_MM + " mm  |  eye 120/35 mm");
+                + glass.describe() + "  |  eye 120/35 mm");
         details.setTextColor(TEXT_SECONDARY);
         details.setTextSize(11f);
         details.setPadding(0, dp(10), 0, dp(4));
@@ -201,36 +240,41 @@ public final class MainActivity extends Activity {
         final DisplayMetrics metrics = getResources().getDisplayMetrics();
         final int wPx = metrics.widthPixels;
         final int hPx = metrics.heightPixels;
+        final double widthMm = glass.widthMm;
+        final double heightMm = glass.heightMm;
 
         rendering = true;
-        renderButton.setEnabled(false);
+        setBusy(true);
         status.setText("Rendering " + wPx + " x " + hPx + "...");
 
         new Thread(new Runnable() {
             public void run() {
                 Bitmap bitmap = null;
+                Renderer renderer = null;
                 String error = null;
                 long started = System.currentTimeMillis();
                 try {
-                    Renderer renderer = Renderer.create(message, wPx, hPx,
-                            SCREEN_WIDTH_MM, SCREEN_HEIGHT_MM, theme);
+                    renderer = Renderer.create(message, wPx, hPx, widthMm, heightMm, theme);
                     int[] pixels = renderer.renderArgb();
                     bitmap = Bitmap.createBitmap(pixels, wPx, hPx, Bitmap.Config.ARGB_8888);
                 } catch (Throwable t) {
-                    error = t.getClass().getSimpleName() + ": " + t.getMessage();
+                    error = describe(t);
                 }
                 final Bitmap result = bitmap;
+                final Renderer produced = renderer;
                 final String failure = error;
                 final long took = System.currentTimeMillis() - started;
                 runOnUiThread(new Runnable() {
                     public void run() {
                         rendering = false;
-                        renderButton.setEnabled(true);
+                        setBusy(false);
                         if (failure != null) {
                             status.setText("Render failed — " + failure);
                             return;
                         }
                         lastBitmap = result;
+                        lastRenderer = produced;
+                        lastTheme = theme;
                         preview.setImageBitmap(result);
                         wallpaperButton.setEnabled(true);
                         saveButton.setEnabled(true);
@@ -242,62 +286,140 @@ public final class MainActivity extends Activity {
         }).start();
     }
 
+    /**
+     * Both controls that can start a render are switched off while one is running. Before, the theme
+     * button stayed live: tapping it mid-render relabelled itself and changed {@link #themeIndex}
+     * while the pixels on screen still belonged to the previous theme.
+     */
+    private void setBusy(boolean busy) {
+        themeButton.setEnabled(!busy);
+        renderButton.setEnabled(!busy);
+    }
+
+    private static String describe(Throwable t) {
+        if (t instanceof OutOfMemoryError) {
+            return "out of memory — close some apps and try again";
+        }
+        String message = t.getMessage();
+        String name = t.getClass().getSimpleName();
+        return message == null || message.length() == 0 ? name : name + ": " + message;
+    }
+
     // --------------------------------------------------------------- actions
 
     private void applyWallpaper() {
         if (lastBitmap == null) {
             return;
         }
+        WallpaperManager manager = WallpaperManager.getInstance(this);
+        String where;
         try {
-            WallpaperManager manager = WallpaperManager.getInstance(this);
-            // setBitmap is the framework overload that exists from API 5 through the current
-            // release; the deprecated setWallpaper(InputStream) is not what we want here.
-            manager.setBitmap(lastBitmap);
-            Toast.makeText(this, "Wallpaper set. Look along the glass from the port side.",
-                    Toast.LENGTH_LONG).show();
-            status.setText("Wallpaper set  |  eye 120 mm behind the port, 35 mm above the desk");
-        } catch (IOException e) {
-            Toast.makeText(this, "Could not set wallpaper: " + e.getMessage(),
-                    Toast.LENGTH_LONG).show();
-            status.setText("Wallpaper failed — use Save .bmp and set it from the gallery");
-        } catch (Throwable t) {
-            Toast.makeText(this, "Wallpaper failed: " + t, Toast.LENGTH_LONG).show();
+            if (Build.VERSION.SDK_INT >= 24) {
+                // The plain setBitmap(Bitmap) writes the HOME wallpaper. The whole point of this app
+                // is a lock-screen secret, so ask for the lock wallpaper explicitly and only fall
+                // back to the home screen on devices that do not have one.
+                manager.setBitmap(lastBitmap, null, true, WallpaperManager.FLAG_LOCK);
+                where = "Lock-screen wallpaper set";
+            } else {
+                manager.setBitmap(lastBitmap);
+                where = "Wallpaper set (this Android version has one wallpaper for both screens)";
+            }
+        } catch (Throwable lockFailed) {
+            try {
+                manager.setBitmap(lastBitmap);
+                where = "Set on the home screen — this device has no separate lock wallpaper ("
+                        + describe(lockFailed) + ")";
+            } catch (Throwable homeFailed) {
+                Toast.makeText(this, "Wallpaper failed: " + describe(homeFailed),
+                        Toast.LENGTH_LONG).show();
+                status.setText("Wallpaper failed — export a .bmp and set it from the gallery");
+                return;
+            }
         }
+        Toast.makeText(this, where + ". Look along the glass from the port side.",
+                Toast.LENGTH_LONG).show();
+        status.setText(where + "  |  eye 120 mm behind the port, 35 mm above the desk");
     }
 
+    /**
+     * Exports the previewed bitmap. From Android 10 the file goes into the shared image collection,
+     * so any gallery or file manager can see it; app-private storage (invisible to file managers
+     * since Android 11) is only the fallback, and on older releases the default.
+     */
     private void saveBmp() {
-        File dir = getExternalFilesDir("wallpapers");
-        if (dir == null) {
-            dir = getFilesDir();
+        final Renderer renderer = lastRenderer;
+        if (renderer == null || saving) {
+            return;
         }
-        final File target = new File(dir, "tiltsecret_" + themes[themeIndex] + ".bmp");
-        final String message = messageField.getText().toString().trim();
-        final String theme = themes[themeIndex];
-        final DisplayMetrics metrics = getResources().getDisplayMetrics();
-        status.setText("Saving " + target.getName() + "...");
+        final String name = "tiltsecret_" + lastTheme + ".bmp";
+        saving = true;
+        saveButton.setEnabled(false);
+        status.setText("Exporting " + name + "...");
         new Thread(new Runnable() {
             public void run() {
+                String note = null;
                 String failure = null;
                 try {
-                    Renderer renderer = Renderer.create(message, metrics.widthPixels,
-                            metrics.heightPixels, SCREEN_WIDTH_MM, SCREEN_HEIGHT_MM, theme);
-                    renderer.writeBmp(target.getAbsolutePath());
+                    if (Build.VERSION.SDK_INT >= 29) {
+                        note = exportToGallery(renderer, name);
+                    } else {
+                        note = exportToAppStorage(renderer, name);
+                    }
                 } catch (Throwable t) {
-                    failure = t.getMessage();
+                    // A locked-down profile or read-only volume must not lose the export.
+                    String galleryError = describe(t);
+                    try {
+                        note = exportToAppStorage(renderer, name) + " (app folder: " + galleryError + ")";
+                    } catch (Throwable t2) {
+                        failure = describe(t2);
+                    }
                 }
+                final String ok = note;
                 final String error = failure;
                 runOnUiThread(new Runnable() {
                     public void run() {
-                        if (error != null) {
-                            status.setText("Save failed — " + error);
-                        } else {
-                            status.setText("Saved " + target.length() + " bytes to "
-                                    + target.getAbsolutePath());
-                        }
+                        saving = false;
+                        saveButton.setEnabled(true);
+                        status.setText(error != null ? "Export failed — " + error : ok);
                     }
                 });
             }
         }).start();
+    }
+
+    /**
+     * Writes into {@code content://media/external/images/media} through the app's own resolver, so
+     * no storage permission is needed on Android 10+ (the app owns the row it inserts).
+     */
+    private String exportToGallery(Renderer renderer, String name) throws IOException {
+        ContentResolver resolver = getContentResolver();
+        if (resolver == null) {
+            throw new IOException("no content resolver");
+        }
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+        values.put(MediaStore.MediaColumns.MIME_TYPE, "image/bmp");
+        Uri uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+        if (uri == null) {
+            throw new IOException("MediaStore refused the insert");
+        }
+        OutputStream out = resolver.openOutputStream(uri);
+        if (out == null) {
+            throw new IOException("MediaStore opened no stream");
+        }
+        renderer.writeBmp(out);
+        return "Saved to the gallery as " + name;
+    }
+
+    /** Last resort: app-private external storage, reachable over adb but not over the file manager. */
+    private String exportToAppStorage(Renderer renderer, String name) throws IOException {
+        File dir = getExternalFilesDir("wallpapers");
+        if (dir == null) {
+            dir = getFilesDir();
+        }
+        File target = new File(dir, name);
+        renderer.writeBmp(target.getAbsolutePath());
+        return "Saved " + target.length() + " bytes to " + target.getAbsolutePath();
     }
 
     private int dp(int value) {

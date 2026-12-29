@@ -31,4 +31,7 @@ public class TextView extends View {
 
     public void setGravity(int gravity) {
     }
+
+    public final void setHintTextColor(int color) {
+    }
 }

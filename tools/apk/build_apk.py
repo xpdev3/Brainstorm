@@ -15,7 +15,7 @@ Everything it needs is a JDK (or just a JRE plus the compiler jar), ``d8``, ``ap
 repository. See ``tools/apk/README.md`` for the jars and the environment variables that point at
 them.
 
-    python3 tools/apk/build_apk.py --out dist/tiltsecret-1.2.1.apk
+    python3 tools/apk/build_apk.py --out dist/tiltsecret-1.2.2.apk
 """
 
 import argparse
@@ -39,8 +39,8 @@ STUB_SRC = PROJECT / "android" / "stubs"
 MANIFEST = PROJECT / "android" / "AndroidManifest.xml"
 
 APP_ID = "brainstorm.tiltsecret"
-VERSION = "1.2.1"
-VERSION_CODE = 2
+VERSION = "1.2.2"
+VERSION_CODE = 3
 MIN_API = 21
 
 KEYSTORE_ALIAS = "tiltsecret"

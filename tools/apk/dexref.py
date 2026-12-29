@@ -16,6 +16,7 @@ framework has ``setBitmap(Bitmap)``), so every framework member is now checked a
 """
 
 import argparse
+from pathlib import Path
 import struct
 import sys
 
@@ -96,58 +97,24 @@ class Dex:
         return sorted(lines)
 
 
-# Human-readable notes for the audit output: owner.->member, and the API level it first appeared.
-API_NOTES = {
-    'Landroid/app/Activity;-><init>()V': 'API 1',
-    'Landroid/app/Activity;->onCreate(Landroid/os/Bundle;)V': 'API 1',
-    'Landroid/app/Activity;->setTitle(Ljava/lang/CharSequence;)V': 'API 1',
-    'Landroid/app/Activity;->runOnUiThread(Ljava/lang/Runnable;)V': 'API 1',
-    'Landroid/app/Activity;->setContentView(Landroid/view/View;)V': 'API 1',
-    'Landroid/app/Activity;->getResources()Landroid/content/res/Resources;': 'API 1',
-    'Landroid/app/Activity;->getExternalFilesDir(Ljava/lang/String;)Ljava/io/File;': 'API 8',
-    'Landroid/app/Activity;->getFilesDir()Ljava/io/File;': 'API 1',
-    'Landroid/app/WallpaperManager;->getInstance(Landroid/content/Context;)Landroid/app/WallpaperManager;': 'API 5',
-    'Landroid/app/WallpaperManager;->setBitmap(Landroid/graphics/Bitmap;)V': 'API 5 (deprecated in 24, still implemented)',
-    'Landroid/content/res/Resources;->getDisplayMetrics()Landroid/util/DisplayMetrics;': 'API 1',
-    'Landroid/graphics/Bitmap;->createBitmap([IIILandroid/graphics/Bitmap$Config;)Landroid/graphics/Bitmap;': 'API 1',
-    'Landroid/graphics/Bitmap$Config;->ARGB_8888:Landroid/graphics/Bitmap$Config;': 'API 1',
-    'Landroid/util/DisplayMetrics;->density:F': 'API 1',
-    'Landroid/util/DisplayMetrics;->widthPixels:I': 'API 1',
-    'Landroid/util/DisplayMetrics;->heightPixels:I': 'API 1',
-    'Landroid/view/View;->setPadding(IIII)V': 'API 1',
-    'Landroid/view/View;->setBackgroundColor(I)V': 'API 1',
-    'Landroid/view/View;->setEnabled(Z)V': 'API 1',
-    'Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V': 'API 1',
-    'Landroid/view/View;-><init>(Landroid/content/Context;)V': 'API 1',
-    'Landroid/view/ViewGroup;->addView(Landroid/view/View;)V': 'API 1',
-    'Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V': 'API 1',
-    'Landroid/view/ViewGroup$LayoutParams;->MATCH_PARENT:I': 'API 8',
-    'Landroid/view/ViewGroup$LayoutParams;->WRAP_CONTENT:I': 'API 8',
-    'Landroid/view/ViewGroup$LayoutParams;-><init>(II)V': 'API 1',
-    'Landroid/widget/TextView;-><init>(Landroid/content/Context;)V': 'API 1',
-    'Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V': 'API 1',
-    'Landroid/widget/TextView;->getText()Ljava/lang/CharSequence;': 'API 1',
-    'Landroid/widget/TextView;->setTextColor(I)V': 'API 1',
-    'Landroid/widget/TextView;->setTextSize(F)V': 'API 1',
-    'Landroid/widget/TextView;->setHint(Ljava/lang/CharSequence;)V': 'API 1',
-    'Landroid/widget/TextView;->setSingleLine(Z)V': 'API 1',
-    'Landroid/widget/EditText;-><init>(Landroid/content/Context;)V': 'API 1',
-    'Landroid/widget/EditText;->getText()Ljava/lang/CharSequence;': 'API 1 (resolves to TextView.getText)',
-    'Landroid/widget/Button;-><init>(Landroid/content/Context;)V': 'API 1',
-    'Landroid/widget/ImageView;-><init>(Landroid/content/Context;)V': 'API 1',
-    'Landroid/widget/ImageView;->setImageBitmap(Landroid/graphics/Bitmap;)V': 'API 1',
-    'Landroid/widget/ImageView;->setAdjustViewBounds(Z)V': 'API 1',
-    'Landroid/widget/ImageView;->setScaleType(Landroid/widget/ImageView$ScaleType;)V': 'API 1',
-    'Landroid/widget/ImageView$ScaleType;->FIT_CENTER:Landroid/widget/ImageView$ScaleType;': 'API 1',
-    'Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V': 'API 1',
-    'Landroid/widget/LinearLayout;->setOrientation(I)V': 'API 1',
-    'Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V': 'API 1',
-    'Landroid/widget/LinearLayout$LayoutParams;-><init>(IIF)V': 'API 1',
-    'Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;': 'API 1',
-    'Landroid/widget/Toast;->show()V': 'API 1',
-    'Landroid/widget/Toast;->LENGTH_SHORT:I': 'API 1',
-    'Landroid/widget/Toast;->LENGTH_LONG:I': 'API 1',
-}
+API_FILE = Path(__file__).with_name('framework-api.txt')
+
+
+def load_notes(path=API_FILE):
+    """Descriptor -> note, read from framework-api.txt.
+
+    The notes used to live in a dict here as well; the two copies drifted apart within one
+    release, so the allowlist file is now the only place a note is written. Lines are
+    "<descriptor><padding><note>"; the descriptor never contains spaces.
+    """
+    notes = {}
+    for raw in path.read_text().splitlines():
+        line = raw.strip()
+        if not line or line.startswith('#'):
+            continue
+        parts = line.split(None, 1)
+        notes[parts[0]] = parts[1].strip() if len(parts) > 1 else ''
+    return notes
 
 
 def main():
@@ -160,12 +127,13 @@ def main():
     args = parser.parse_args()
 
     dex = Dex(args.dex)
+    notes = load_notes() if args.annotate else {}
     if args.classes:
         print('\n'.join(sorted(dex.classes())))
     if args.framework:
         for line in dex.framework_members():
             if args.annotate:
-                print('%-100s %s' % (line, API_NOTES.get(line, 'NOT IN framework-api.txt')))
+                print('%-100s %s' % (line, notes.get(line, 'NOT IN framework-api.txt')))
             else:
                 print(line)
     if not (args.classes or args.framework):

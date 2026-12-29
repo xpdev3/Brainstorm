@@ -18,7 +18,7 @@ DOCS = ROOT / "docs"
 MEDIA = ROOT / "media"
 
 # served straight from the Pages folder, so the download works from the deployed origin
-APK_FILE = "tiltsecret-1.2.1.apk"
+APK_FILE = "tiltsecret-1.2.2.apk"
 APK_URL = APK_FILE
 REPO_URL = "https://github.com/xpdev3/Brainstorm"
 DRIVE_URL = "https://drive.google.com/drive/folders/1k0p0k1Cl3TwS7v8Zinb_FBaP7aRV05uS"
@@ -129,7 +129,7 @@ def main():
     <a class="btn primary" href="{APK_URL}">Download the APK · 29 KB</a>
     <a class="btn ghost" href="{REPO_URL}">Read the source</a>
   </div>
-  <p class="meta">Android 5.0+ · signed v1+v2+v3 · package brainstorm.tiltsecret · v1.2.1</p>
+  <p class="meta">Android 5.0+ · signed v1+v2+v3 · package brainstorm.tiltsecret · v1.2.2</p>
 </div>
 
 <div class="wrap" style="padding-bottom:30px">
@@ -193,10 +193,10 @@ def main():
     <tr><td>Desktop render, 1080 × 2400</td><td><code>7 776 054 B</code>, stride 3240, 0.37 s</td></tr>
     <tr><td>Same render after the Renderer refactor</td><td><code>byte-identical</code> to the archived release</td></tr>
     <tr><td>ChirpDrop modem round trip</td><td><code>"SEC-KEY:77A9-F012"</code> exact, clean and at ±4000 noise</td></tr>
-    <tr><td>APK signature</td><td><code>v1 ✓ v2 ✓ v3 ✓</code>, sha256 addfcc74…1429</td></tr>
+    <tr><td>APK signature</td><td><code>v1 ✓ v2 ✓ v3 ✓</code>, sha256 34d301a5…88b3</td></tr>
     <tr><td>Binary manifest</td><td><code>aapt2 dump badging</code> reads back name, version, sdk, permission, activity</td></tr>
-    <tr><td>Framework API audit</td><td>43 <code>android/…</code> members in the dex, each checked against the platform API before signing</td></tr>
-    <tr><td>Render smoke test</td><td>5 themes at 1080 × 2400, saved <code>.bmp</code> == previewed pixels, 13 awkward messages, 6 screen sizes</td></tr>
+    <tr><td>Framework API audit</td><td>59 <code>android/…</code> members in the dex, each checked against the platform API before signing</td></tr>
+    <tr><td>Render smoke test</td><td>42 checks: 5 themes at 1080 × 2400, saved <code>.bmp</code> == previewed pixels, streamed export byte-identical, 7 glass-size cases, 13 awkward messages, 6 screen sizes</td></tr>
   </table>
 </div></section>
 
@@ -212,7 +212,7 @@ javac -d out projects/chirpdrop/src/ChirpDrop.java
 java  -cp out ChirpDrop encode "SEC-KEY:77A9-F012" out.wav
 
 <span class="c"># the APK (needs ECJ, D8 and apksig — see tools/apk/README.md)</span>
-python3 tools/apk/build_apk.py --out dist/tiltsecret-1.2.1.apk</pre>
+python3 tools/apk/build_apk.py --out dist/tiltsecret-1.2.2.apk</pre>
 </div></section>
 
 <footer><div class="wrap">

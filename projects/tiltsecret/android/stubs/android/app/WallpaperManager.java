@@ -2,6 +2,7 @@ package android.app;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Rect;
 
 import java.io.IOException;
 
@@ -23,6 +24,11 @@ public class WallpaperManager {
      * the missing overload compiles happily and then dies on the device with
      * {@code NoSuchMethodError}.</p>
      */
+    public int setBitmap(Bitmap fullImage, Rect visibleCropHint, boolean allowBackup,
+                         int which) throws IOException {
+        return 0;
+    }
+
     public void setBitmap(Bitmap fullImage) throws IOException {
     }
 

@@ -1,6 +1,8 @@
 package brainstorm.tilt;
 
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 
 /**
  * The headless TiltSecret pipeline: message &rarr; virtual canvas &rarr; distance field &rarr;
@@ -137,7 +139,17 @@ public final class Renderer {
 
     /** Writes the wallpaper as a 24-bit BMP, byte for byte the same file the CLI produces. */
     public void writeBmp(String path) throws IOException {
-        BmpWriter writer = new BmpWriter(path, widthPx, heightPx);
+        writeBmp(new FileOutputStream(path));
+    }
+
+    /**
+     * Streams the same bytes as {@link #writeBmp(String)} into an arbitrary stream, which is how
+     * the app exports into the gallery (MediaStore) instead of app-private storage.
+     *
+     * @param sink destination stream; closed by this call
+     */
+    public void writeBmp(OutputStream sink) throws IOException {
+        BmpWriter writer = new BmpWriter(sink, widthPx, heightPx);
         try {
             for (int py = 0; py < heightPx; py++) {
                 writer.writeRow(renderRow(py));

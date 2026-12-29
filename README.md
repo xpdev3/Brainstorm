@@ -5,8 +5,8 @@ no image or audio libraries — one draws an anamorphic wallpaper, the other sho
 speaker.
 
 **Live:** **[tiltsecret.vercel.app](https://tiltsecret.vercel.app)** ·
-**APK:** **[dist/tiltsecret-1.2.1.apk](dist/tiltsecret-1.2.1.apk)** ·
-**Release:** [v1.2.1](https://github.com/xpdev3/Brainstorm/releases/tag/v1.2.1) ·
+**APK:** **[dist/tiltsecret-1.2.2.apk](dist/tiltsecret-1.2.2.apk)** ·
+**Release:** [v1.2.2](https://github.com/xpdev3/Brainstorm/releases/tag/v1.2.2) ·
 **Changelog:** [CHANGELOG.md](CHANGELOG.md) ·
 **Docs vault:** [Google Drive](https://drive.google.com/drive/folders/1k0p0k1Cl3TwS7v8Zinb_FBaP7aRV05uS)
 
@@ -53,17 +53,17 @@ then look along the glass from the port side.
 ### The Android app
 
 `projects/tiltsecret/android` is a real APK, not a demo shell: type a message, cycle themes,
-render at the device's own pixel size on a background thread, hand the bitmap to
-`WallpaperManager`, or save the `.bmp` — byte-identical to the CLI's output because both call the
-same `Renderer`.
+render at the device's own pixel size on a background thread, set it as the **lock-screen**
+wallpaper through `WallpaperManager.FLAG_LOCK`, or export the `.bmp` into the gallery — byte-identical
+to the CLI's output because both call the same `Renderer`.
 
 | | |
 |---|---|
-| package | `brainstorm.tiltsecret` 1.2.1 (code 2) |
+| package | `brainstorm.tiltsecret` 1.2.2 (code 3) |
 | requirements | Android 5.0+ (minSdk 21, targetSdk 33) |
 | permission | `SET_WALLPAPER` (normal) |
 | signing | v1 + v2 + v3, RSA-2048, self-signed |
-| artefact | `dist/tiltsecret-1.2.1.apk` — 29 007 B, sha256 `addfcc7430fe646c3ac32ce0b136a3e9f79412ddfaf2208b9cb93d6ef49d1429` |
+| artefact | `dist/tiltsecret-1.2.2.apk` — 29 007 B, sha256 `34d301a5284d743ee3fa43076fba038067ed4cd836c8efae3891d1321ecb88b3` |
 
 Install: enable *install unknown apps* for your browser or file manager, open the APK, then look
 along the glass from the charging port.

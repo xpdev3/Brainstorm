@@ -1,5 +1,6 @@
 package android.app;
 
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.res.Resources;
 import android.os.Bundle;
@@ -12,6 +13,12 @@ import java.io.File;
 public class Activity extends Context {
 
     protected void onCreate(Bundle savedInstanceState) {
+    }
+
+    protected void onSaveInstanceState(Bundle outState) {
+    }
+
+    protected void onRestoreInstanceState(Bundle savedInstanceState) {
     }
 
     protected void onResume() {
@@ -56,6 +63,10 @@ public class Activity extends Context {
     }
 
     public String getPackageName() {
+        return null;
+    }
+
+    public ContentResolver getContentResolver() {
         return null;
     }
 }

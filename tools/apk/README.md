@@ -17,7 +17,7 @@ export ECJ=/opt/tools/ecj.jar                      # org.eclipse.jdt.core.compil
 export D8=/opt/tools/r8.jar                        # com.android.tools.r8.D8
 export APKSIG=/opt/tools/apkbuilder-cli.jar        # contains com.android.apksig
 export AAPT2=/opt/tools/aapt2                      # optional
-python3 tools/apk/build_apk.py --out dist/tiltsecret-1.2.1.apk
+python3 tools/apk/build_apk.py --out dist/tiltsecret-1.2.2.apk
 ```
 
 The build prints every command it runs, so a failing step is never a mystery.
@@ -73,13 +73,32 @@ The app has no resources: every string, colour and layout is built in code, so t
 give a resource id to. Everything an APK needs is therefore the binary manifest and a dex, and
 neither needs the Android SDK to produce. It also means the app has the launcher's default icon.
 
+## Two traps when writing the stubs
+
+Both were hit while building 1.2.2 and both are silent — the code compiles and the phone does the
+wrong thing.
+
+- **A `static final int` in a stub is a compile-time constant.** `public static final int SDK_INT = 0`
+  in the `Build.VERSION` stub would have been inlined by javac, turning
+  `SDK_INT >= 29` into `0 >= 29`, which D8 strips: the MediaStore branch would have been dead code
+  in the real APK, with no warning anywhere. The stub therefore initialises the field with a private
+  method call, so the dex contains a real `getstatic android/os/Build$VERSION;->SDK_INT:I` — visible
+  to the audit, which is how you know the field is really being read.
+- **String constants are inlined too.** `MediaStore.MediaColumns.DISPLAY_NAME` and `MIME_TYPE` reach
+  the dex as the literals `_display_name` and `mime_type`, not as field references, so the audit
+  cannot see them. They are copied by hand from the platform and must be checked by hand; the values
+  in `projects/tiltsecret/android/stubs/android/provider/MediaStore.java` are the real column names.
+
+`framework-api.txt` is the only place a member's API note is written: `dexref.py --annotate` reads
+it, rather than keeping a second copy in Python that drifted within one release.
+
 ## Checking what actually went into the dex
 
-`aapt2 dump badging dist/tiltsecret-1.2.1.apk` shows the package name, version, SDK range,
+`aapt2 dump badging dist/tiltsecret-1.2.2.apk` shows the package name, version, SDK range,
 permissions and launchable activity straight from the binary manifest:
 
 ```
-package: name='brainstorm.tiltsecret' versionCode='2' versionName='1.2.1'
+package: name='brainstorm.tiltsecret' versionCode='3' versionName='1.2.2'
 sdkVersion:'21'
 targetSdkVersion:'33'
 uses-permission: name='android.permission.SET_WALLPAPER'

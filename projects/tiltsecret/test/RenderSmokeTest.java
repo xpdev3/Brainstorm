@@ -1,6 +1,8 @@
+import brainstorm.tilt.GlassSize;
 import brainstorm.tilt.Renderer;
 import brainstorm.tilt.Theme;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -74,6 +76,16 @@ public final class RenderSmokeTest {
                 | (bytes[offset + 2] & 0xFF) << 16 | (bytes[offset + 3] & 0xFF) << 24;
     }
 
+    /** Checks the glass measurement rule: accepted only for believable phones, else the fallback. */
+    private static void glass(String label, int wPx, int hPx, float xdpi, float ydpi,
+                              boolean expectMeasured, double minWidthMm, double maxWidthMm) {
+        GlassSize size = GlassSize.fromMetrics(wPx, hPx, xdpi, ydpi);
+        boolean ok = size.measured == expectMeasured
+                && size.widthMm >= minWidthMm && size.widthMm <= maxWidthMm
+                && size.heightMm > size.widthMm;
+        check(label, ok, size.describe() + (expectMeasured ? "" : " (fallback expected)"));
+    }
+
     public static void main(String[] args) throws Exception {
         System.out.println("== every theme at " + W + "x" + H + " (what onCreate renders) ==");
         for (String name : Theme.names()) {
@@ -97,6 +109,15 @@ public final class RenderSmokeTest {
                     renderMs + " ms, ink " + renderer.inkCount());
             check("theme " + name + ": saved .bmp equals the previewed pixels", identical,
                     identical ? bmp.length() + " bytes" : differing + " of " + pixels.length + " px differ");
+
+            // The gallery export streams into a ContentResolver OutputStream; the bytes must not
+            // depend on the destination, otherwise the phone would save a different wallpaper.
+            ByteArrayOutputStream sink = new ByteArrayOutputStream();
+            renderer.writeBmp(sink);
+            byte[] fileBytes = java.nio.file.Files.readAllBytes(bmp.toPath());
+            boolean sameBytes = Arrays.equals(sink.toByteArray(), fileBytes);
+            check("theme " + name + ": streamed export is byte-identical to the file", sameBytes,
+                    sameBytes ? sink.size() + " bytes both ways" : "bytes differ");
             bmp.delete();
         }
 
@@ -119,6 +140,16 @@ public final class RenderSmokeTest {
                 check(label, false, t.getClass().getName() + ": " + t.getMessage());
             }
         }
+
+        System.out.println();
+        System.out.println("== glass size from the display metrics ==");
+        glass("1080x2400 @ 394 dpi (Pixel-ish)", 1080, 2400, 394f, 394f, true, 65, 72);
+        glass("1440x3200 @ 515 dpi (big flagship)", 1440, 3200, 515f, 515f, true, 66, 76);
+        glass("1080x2400 @ 420 dpi (logical dpi reported)", 1080, 2400, 420f, 420f, true, 60, 70);
+        glass("1080x2400 @ 1000 dpi (nonsense: 2\" phone)", 1080, 2400, 1000f, 1000f, false, 70, 70);
+        glass("1080x2400 @ 200 dpi (nonsense: 13\" tablet)", 1080, 2400, 200f, 200f, false, 70, 70);
+        glass("800x1280 @ 0 dpi (no data)", 800, 1280, 0f, 0f, false, 70, 70);
+        glass("600x1024 @ -1 dpi (garbage)", 600, 1024, -1f, -1f, false, 70, 70);
 
         System.out.println();
         System.out.println("== screen sizes ==");

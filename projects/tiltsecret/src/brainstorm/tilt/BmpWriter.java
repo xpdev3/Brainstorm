@@ -32,12 +32,25 @@ public final class BmpWriter implements java.io.Closeable {
      * @param height pixels
      */
     public BmpWriter(String path, int width, int height) throws IOException {
+        this(new FileOutputStream(path), width, height);
+    }
+
+    /**
+     * Writes into any stream, e.g. the {@code OutputStream} behind a MediaStore entry, so the
+     * export does not have to go through app-private storage (unreadable by file managers from
+     * Android 11 on). The stream is closed by {@link #close()}.
+     *
+     * @param sink   destination stream, closed by {@link #close()}
+     * @param width  pixels
+     * @param height pixels
+     */
+    public BmpWriter(OutputStream sink, int width, int height) throws IOException {
         this.width = width;
         this.height = height;
         int rowBytes = width * 3;
         this.stride = rowBytes + ((4 - (rowBytes % 4)) % 4);
         this.rowBuffer = new byte[stride];
-        this.out = new BufferedOutputStream(new FileOutputStream(path), 1 << 16);
+        this.out = new BufferedOutputStream(sink, 1 << 16);
 
         int pixelDataSize = stride * height;
         int fileSize = 54 + pixelDataSize;

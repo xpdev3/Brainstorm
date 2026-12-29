@@ -17,4 +17,6 @@ public abstract class Context {
     public abstract File getExternalFilesDir(String type);
 
     public abstract String getPackageName();
+
+    public abstract ContentResolver getContentResolver();
 }

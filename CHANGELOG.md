@@ -3,6 +3,64 @@
 All notable changes to this repository. Versions follow semver; the APK's `versionName` matches the
 release tag, and `versionCode` increments by one per shipped build.
 
+## 1.2.2 — 2026-12-29
+
+A second pass over the 1.2.1 app, reading it the way a crash would read it. Everything below was a
+real defect in shipped code, and every fix is covered by the JVM smoke test or the dex audit.
+
+### Fixed
+- **"Set wallpaper" set the wrong wallpaper.** `setBitmap(Bitmap)` writes the *home* screen; the app
+  is a lock-screen secret. It now calls `setBitmap(bitmap, null, true, FLAG_LOCK)` on API 24+ and
+  falls back to the one-argument call only where there is no separate lock wallpaper — reporting
+  which one happened instead of claiming success.
+- **Rotating the phone threw the message away.** No `onSaveInstanceState`, so any configuration
+  change reset the text to `STAY CURIOUS` and the theme to `slate`. The message and theme now
+  survive rotation; the render is repeated from the restored state.
+- **"Save .bmp" re-rendered from scratch and could save the wrong picture.** It built a second
+  `Renderer` and named the file after the theme button's *current* label, so saving right after a
+  theme tap produced one theme's pixels under another theme's name. It now streams the renderer that
+  produced the preview, so the file cannot drift from what is on screen.
+- **"Save .bmp" wrote somewhere no phone can find.** The file went to app-private external storage,
+  which file managers cannot open from Android 11 on. On Android 10+ it now goes through MediaStore
+  into the shared gallery (no storage permission needed for the app's own insert); app storage is
+  the fallback, and its path is still printed.
+- **The theme button stayed live during a render**, so the label and the bitmap could disagree.
+  Theme and Render are locked while rendering, and the wallpaper/export buttons only unlock after a
+  successful render.
+- **Every failure read "Wallpaper failed".** `OutOfMemoryError` and `SecurityException` were eaten by
+  one broad catch. `describe(Throwable)` now names the cause, and a failed lock-screen write falls
+  back to the home screen instead of giving up.
+- **The hint text was invisible** — the framework's default hint grey on the app's own dark panel;
+  it is now explicitly the secondary colour.
+- **The glass size was hard-coded at 70 × 155 mm** regardless of the device, which changes the
+  projection and therefore the angle the message resolves at. `GlassSize` measures the panel from
+  the display metrics and rejects nonsense (a reported 13" tablet or a 2" phone) in favour of the
+  fallback; the app and the smoke test share it.
+
+### Added
+- `projects/tiltsecret/src/brainstorm/tilt/GlassSize.java` — pure Java, no `android.*` imports, so
+  the measurement rule is testable on the JVM.
+- `Renderer.writeBmp(OutputStream)` / `BmpWriter(OutputStream, …)` — the export streams into any
+  sink, which is what the gallery path needs. The smoke test asserts the streamed bytes are
+  byte-identical to the file bytes for all five themes.
+- Framework stubs for `ContentResolver`, `ContentValues`, `Uri`, `MediaStore`, `Build$VERSION`,
+  `android.graphics.Rect`, and `Activity.onSaveInstanceState` / `DisplayMetrics.xdpi` / `ydpi`.
+  `Build.VERSION.SDK_INT` is deliberately **not** a compile-time constant in the stub: a
+  `static final int = 0` would be inlined by javac and the API-29 branch would be dead code.
+- `tools/apk/dexref.py --annotate` now reads its notes from `framework-api.txt`; the second,
+  hand-maintained copy of the notes had already drifted within one release.
+- The dex audit grew from 50 to **59 documented members** — the nine new references, each checked
+  against the platform API by hand before being allowed.
+
+### Verified
+- `RenderSmokeTest`: **42 checks**, `ALL CHECKS PASSED`. Seven glass-size cases (1080 × 2400 at
+  394 / 420 / 515 dpi measured; 1000 dpi, 200 dpi, 0 dpi and −1 dpi rejected), five themes at
+  1080 × 2400, saved `.bmp` equal to the previewed pixels (7 776 054 B), streamed export
+  byte-identical to the saved file.
+- Build: `[4/8]` audit 59/59 · classes.dex 42 232 B · APK 29 007 B · signature v1 ✓ v2 ✓ v3 ✓ ·
+  `aapt2 dump badging` reads `versionCode='3' versionName='1.2.2'`, minSdk 21, targetSdk 33,
+  permission `SET_WALLPAPER` only.
+
 ## 1.2.1 — 2026-12-29
 
 Found by testing the 1.2.0 APK rather than trusting the build.

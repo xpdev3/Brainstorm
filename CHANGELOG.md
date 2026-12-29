@@ -3,11 +3,37 @@
 All notable changes to this repository. Versions follow semver; the APK's `versionName` matches the
 release tag, and `versionCode` increments by one per shipped build.
 
-## Unreleased — the illusion, in motion
+## 1.3.0 — 2026-12-29
 
 The wallpaper is a still image; on the lock screen it can only ever be still. So the illusion moved
 to where it can move: the landing page now runs the projection live, and you can put your eye
 anywhere you like and watch the message stand up or smear back into the stripes.
+
+### Shipped — the APK carries the three calibres
+- **`tiltsecret-1.3.0.apk`**, 33 171 B, sha256
+  `88699041f40b5a7f91b066ed0328156f3de239540485290c66ca53650916dddc`, package
+  `brainstorm.tiltsecret` 1.3.0 (code 5). Same signing key as 1.2.3 (`befc5da8…`), so it installs
+  over an existing copy.
+- **The Theme class was re-dexed from smali**, because the build machine had no D8: R8 is not
+  published to Maven Central, and the `d8.jar`s that GitHub code search offers are LFS pointers,
+  scripts, or — in one case — an app's own `classes.dex` renamed. So `brainstorm.tilt.Theme`, the
+  one class that changed, was disassembled from the shipped 1.2.3 dex, edited as smali, and
+  re-assembled; the other 19 classes are the 1.2.3 bytecode, unchanged. The 678-line diff is
+  committed as `tools/apk/patches/theme-1.3.0.diff` and re-applies cleanly to the 1.2.3 disassembly.
+- **The dex was executed, not eyeballed.** `tools/apk/verify/` parses the dex with androguard and
+  runs it through a small Dalvik interpreter, then compares 70 560 sampled colours (eight themes ×
+  7 columns × 15 rows × 21 distances × ink on/off × on-canvas/off-canvas) against the ECJ-compiled
+  Java class: **identical, every line**. The same comparison is what the dex inside the shipped APK
+  was checked with.
+- **Three bugs the comparison caught** before the APK was built: the hard contour ring divided by
+  `bandRadius` instead of `bandWidth`; `blend()`'s `t <= 0` test used the inverted conditional, so
+  every soft halo returned the flat background; and the comb test inverted which rows receive ink.
+  None of them would have been visible from `apksigner verify`.
+- **Verified**: `apksigner verify` v1 ✓ v2 ✓ v3 ✓, `aapt2 dump badging` reads
+  `versionCode='5' versionName='1.3.0'`, minSdk 21 / targetSdk 33, and the dex inside the APK hashes
+  to `dc43697578abd83ce34c38a0ba99737b37bbba246e8740e9d8a083da8e1b71e0` — the exact bytes that were
+  run against the Java. **Not verified**: that a phone installs and runs it; there is no device
+  here, and this repository cannot prove that on its own.
 
 ### Added
 - **A live illusion on the landing page** (`docs/index.html`, `site/illusion.js`). Left canvas: the

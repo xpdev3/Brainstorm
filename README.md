@@ -5,8 +5,8 @@ no image or audio libraries — one draws an anamorphic wallpaper, the other sho
 speaker.
 
 **Live:** **[tiltsecret.vercel.app](https://tiltsecret.vercel.app)** ·
-**APK:** **[tiltsecret-1.2.3.apk](tiltsecret-1.2.3.apk)** ·
-**Release:** [v1.2.3](https://github.com/xpdev3/Brainstorm/releases/tag/v1.2.3) ·
+**APK:** **[tiltsecret-1.3.0.apk](tiltsecret-1.3.0.apk)** ·
+**Release:** [v1.2.3](https://github.com/xpdev3/Brainstorm/releases/tag/v1.2.3) (1.3.0 is not tagged yet) ·
 **Changelog:** [CHANGELOG.md](CHANGELOG.md) ·
 **Docs vault:** [Google Drive](https://drive.google.com/drive/folders/1k0p0k1Cl3TwS7v8Zinb_FBaP7aRV05uS)
 
@@ -59,11 +59,11 @@ to the CLI's output because both call the same `Renderer`.
 
 | | |
 |---|---|
-| package | `brainstorm.tiltsecret` 1.2.3 (code 4) |
+| package | `brainstorm.tiltsecret` 1.3.0 (code 5) |
 | requirements | Android 5.0+ (minSdk 21, targetSdk 33) |
 | permission | `SET_WALLPAPER` (normal) |
 | signing | v1 + v2 + v3, RSA-2048, self-signed |
-| artefact | [`tiltsecret-1.2.3.apk`](tiltsecret-1.2.3.apk) — 33 178 B, sha256 `eea5d646b0777138d294f09fa7b3f36d266219d273764fe956f1d59c46364395` |
+| artefact | [`tiltsecret-1.3.0.apk`](tiltsecret-1.3.0.apk) — 33 171 B, sha256 `88699041f40b5a7f91b066ed0328156f3de239540485290c66ca53650916dddc` |
 
 Install: enable *install unknown apps* for your browser or file manager, open the APK, then look
 along the glass from the charging port.

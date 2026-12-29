@@ -99,7 +99,7 @@
   <nav>
     <a href="https://github.com/xpdev3/Brainstorm">GitHub</a>
     <a href="https://drive.google.com/drive/folders/1k0p0k1Cl3TwS7v8Zinb_FBaP7aRV05uS">Drive vault</a>
-    <a href="tiltsecret-1.2.3.apk">APK</a>
+    <a href="tiltsecret-1.3.0.apk">APK</a>
   </nav>
 </div></header>
 
@@ -110,10 +110,10 @@
   charging port and the message <strong>stands up off the glass</strong> — correct proportions,
   correct kerning, floating above the desk. One 7.7 MB BMP from 1 889 lines of Java.</p>
   <div class="buttons">
-    <a class="btn primary" href="tiltsecret-1.2.3.apk">Download the APK · 32 KB</a>
+    <a class="btn primary" href="tiltsecret-1.3.0.apk">Download the APK · 32 KB</a>
     <a class="btn ghost" href="https://github.com/xpdev3/Brainstorm">Read the source</a>
   </div>
-  <p class="meta">Android 5.0+ · signed v1+v2+v3 · package brainstorm.tiltsecret · v1.2.3</p>
+  <p class="meta">Android 5.0+ · signed v1+v2+v3 · package brainstorm.tiltsecret · v1.3.0</p>
 </div>
 
 <div class="wrap" style="padding-bottom:30px">
@@ -219,7 +219,7 @@
   <div>
     <h2>The Android app</h2>
     <p class="sub">The same <code style="font-family:var(--mono)">Renderer</code> class the CLI uses.
-    Type a message, cycle five themes, render at the device's own pixel size on a background thread,
+    Type a message, cycle eight themes, render at the device's own pixel size on a background thread,
     then hand the bitmap to <code style="font-family:var(--mono)">WallpaperManager</code> — or save
     the .bmp, which is byte-identical to the desktop output.</p>
     <div class="card" style="margin-top:22px">
@@ -228,6 +228,11 @@
       ECJ compiles against hand-written framework stubs, D8 dexes the result, <code>aapt2</code>
       links the manifest and the resource table, <code>apksigner</code> signs v1+v2+v3. No SDK, no
       Gradle, no android.jar.</p>
+      <p>For 1.3.0 no D8 was available on the build machine (R8 is not published to Maven Central),
+      so the new <code style="font-family:var(--mono)">Theme</code> class was assembled from smali
+      into <code style="font-family:var(--mono)">classes.dex</code> on top of the 1.2.3 dex — every
+      other class is byte-for-byte the shipped 1.2.3 one. The dex was then <em>executed</em> on the
+      desktop and compared with the Java engine, sample for sample.</p>
     </div>
   </div>
   <figure><img class="shot" src="app.jpg" alt="TiltSecret app screenshot"></figure>
@@ -241,11 +246,12 @@
     <tr><td>Desktop render, 1080 × 2400</td><td><code>7 776 054 B</code>, stride 3240, 0.37 s</td></tr>
     <tr><td>Same render after the Renderer refactor</td><td><code>byte-identical</code> to the archived release</td></tr>
     <tr><td>ChirpDrop modem round trip</td><td><code>"SEC-KEY:77A9-F012"</code> exact, clean and at ±4000 noise</td></tr>
-    <tr><td>APK signature</td><td><code>v1 ✓ v2 ✓ v3 ✓</code> (<code>apksigner verify</code>), sha256 eea5d646…4395</td></tr>
+    <tr><td>APK signature</td><td><code>v1 ✓ v2 ✓ v3 ✓</code> (<code>apksigner verify</code>), sha256 88699041…dddc</td></tr>
     <tr><td>APK the installer accepts</td><td>manifest and <code>resources.arsc</code> built by <code>aapt2</code>, packaged and aligned, signed by <code>apksigner</code> — the hand-written encoder whose output Android refused in 1.2.2 is no longer on the path</td></tr>
     <tr><td>Binary manifest</td><td><code>aapt2 dump badging</code> reads back name, version, sdk, permission, activity</td></tr>
     <tr><td>Framework API audit</td><td>59 <code>android/…</code> members in the dex, each checked against the platform API before signing</td></tr>
     <tr><td>Camouflage dial</td><td>measured on the shipped engine: <code>slate 79%</code>, <code>sculpt 75%</code>, <code>dusk 39%</code>, <code>veil 18%</code> — glance and reveal agree to a tenth in every row</td></tr>
+    <tr><td>The APK's dex vs the Java engine</td><td><code>70 560</code> colours sampled through the dex and through the Java class: <code>identical</code> (<code>tools/apk/verify</code>)</td></tr>
     <tr><td>Live illusion vs the engine</td><td><code>0</code> channel difference over 162 000 pixels (<code>tools/preview/check_illusion_js.py</code>)</td></tr>
     <tr><td>The illusion at the wrong eye</td><td>letters stretched <code>x1.00</code> at the design eye, <code>x2.00</code> at twice the eye height — measured, not asserted</td></tr>
     <tr><td>Render smoke test</td><td>42 checks: 5 themes at 1080 × 2400, saved <code>.bmp</code> == previewed pixels, streamed export byte-identical, 7 glass-size cases, 13 awkward messages, 6 screen sizes</td></tr>
@@ -264,7 +270,7 @@ javac -d out projects/chirpdrop/src/ChirpDrop.java
 java  -cp out ChirpDrop encode "SEC-KEY:77A9-F012" out.wav
 
 <span class="c"># the APK (needs ECJ, D8, aapt2 and apksigner — see tools/apk/README.md)</span>
-python3 tools/apk/build_apk.py --out dist/tiltsecret-1.2.3.apk</pre>
+python3 tools/apk/build_apk.py --out dist/tiltsecret-1.3.0.apk</pre>
 </div></section>
 
 <script src="illusion-meta.js?v=4"></script>

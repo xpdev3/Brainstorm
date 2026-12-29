@@ -19,7 +19,7 @@ DOCS = ROOT / "docs"
 MEDIA = ROOT / "media"
 
 # served straight from the Pages folder, so the download works from the deployed origin
-VERSION = "1.2.3"
+VERSION = "1.3.0"
 APK_FILE = "tiltsecret-%s.apk" % VERSION
 APK_URL = APK_FILE
 REPO_URL = "https://github.com/xpdev3/Brainstorm"
@@ -287,7 +287,7 @@ def main():
   <div>
     <h2>The Android app</h2>
     <p class="sub">The same <code style="font-family:var(--mono)">Renderer</code> class the CLI uses.
-    Type a message, cycle five themes, render at the device's own pixel size on a background thread,
+    Type a message, cycle eight themes, render at the device's own pixel size on a background thread,
     then hand the bitmap to <code style="font-family:var(--mono)">WallpaperManager</code> — or save
     the .bmp, which is byte-identical to the desktop output.</p>
     <div class="card" style="margin-top:22px">
@@ -296,6 +296,11 @@ def main():
       ECJ compiles against hand-written framework stubs, D8 dexes the result, <code>aapt2</code>
       links the manifest and the resource table, <code>apksigner</code> signs v1+v2+v3. No SDK, no
       Gradle, no android.jar.</p>
+      <p>For 1.3.0 no D8 was available on the build machine (R8 is not published to Maven Central),
+      so the new <code style="font-family:var(--mono)">Theme</code> class was assembled from smali
+      into <code style="font-family:var(--mono)">classes.dex</code> on top of the 1.2.3 dex — every
+      other class is byte-for-byte the shipped 1.2.3 one. The dex was then <em>executed</em> on the
+      desktop and compared with the Java engine, sample for sample.</p>
     </div>
   </div>
   <figure><img class="shot" src="{app}" alt="TiltSecret app screenshot"></figure>
@@ -314,6 +319,7 @@ def main():
     <tr><td>Binary manifest</td><td><code>aapt2 dump badging</code> reads back name, version, sdk, permission, activity</td></tr>
     <tr><td>Framework API audit</td><td>59 <code>android/…</code> members in the dex, each checked against the platform API before signing</td></tr>
     <tr><td>Camouflage dial</td><td>measured on the shipped engine: <code>slate 79%</code>, <code>sculpt 75%</code>, <code>dusk 39%</code>, <code>veil 18%</code> — glance and reveal agree to a tenth in every row</td></tr>
+    <tr><td>The APK's dex vs the Java engine</td><td><code>70 560</code> colours sampled through the dex and through the Java class: <code>identical</code> (<code>tools/apk/verify</code>)</td></tr>
     <tr><td>Live illusion vs the engine</td><td><code>0</code> channel difference over 162 000 pixels (<code>tools/preview/check_illusion_js.py</code>)</td></tr>
     <tr><td>The illusion at the wrong eye</td><td>letters stretched <code>x1.00</code> at the design eye, <code>x2.00</code> at twice the eye height — measured, not asserted</td></tr>
     <tr><td>Render smoke test</td><td>42 checks: 5 themes at 1080 × 2400, saved <code>.bmp</code> == previewed pixels, streamed export byte-identical, 7 glass-size cases, 13 awkward messages, 6 screen sizes</td></tr>
@@ -332,7 +338,7 @@ javac -d out projects/chirpdrop/src/ChirpDrop.java
 java  -cp out ChirpDrop encode "SEC-KEY:77A9-F012" out.wav
 
 <span class="c"># the APK (needs ECJ, D8, aapt2 and apksigner — see tools/apk/README.md)</span>
-python3 tools/apk/build_apk.py --out dist/tiltsecret-1.2.3.apk</pre>
+python3 tools/apk/build_apk.py --out dist/tiltsecret-1.3.0.apk</pre>
 </div></section>
 
 <script src="illusion-meta.js?v=4"></script>

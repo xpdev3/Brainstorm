@@ -3,6 +3,32 @@
 All notable changes to this repository. Versions follow semver; the APK's `versionName` matches the
 release tag, and `versionCode` increments by one per shipped build.
 
+## 1.2.1 — 2026-12-29
+
+Found by testing the 1.2.0 APK rather than trusting the build.
+
+### Fixed
+- **"Set wallpaper" did nothing.** The activity called `WallpaperManager.setWallpaper(Bitmap)`,
+  which does not exist in the platform API — 1.2.0's stub invented it, so the code compiled and
+  then threw `NoSuchMethodError` on the device, caught by the broad `catch` and shown as
+  "Wallpaper failed". The framework overload is `setBitmap(Bitmap)` (API 5, deprecated in 24, still
+  implemented), which is what the app calls now. This was the app's headline button.
+
+### Added
+- **Framework API audit** in the build (`tools/apk/dexref.py` + `tools/apk/framework-api.txt`): the
+  dex is parsed after dexing and every `android/…` member it references must be listed with its API
+  level. An undocumented member fails the build before anything is signed. Run against the 1.2.0
+  dex, the audit flags exactly one member — the bogus `setWallpaper`.
+- **`projects/tiltsecret/test/RenderSmokeTest.java`** — the app's render path, executed on the JVM:
+  all five themes at 1080 × 2400, saved `.bmp` compared byte-for-byte with the previewed pixels,
+  thirteen awkward messages (empty, long, accented, CJK, emoji, punctuation) and six screen sizes.
+- The dex dump itself (`dexref.py --classes`, `--framework`), so what is inside the package can be
+  read without the Android SDK.
+
+### Notes
+- `versionCode` 2, `versionName` 1.2.1; signatures v1 + v2 + v3 re-verified; `aapt2 dump badging`
+  reads back `versionCode='2' versionName='1.2.1'`.
+
 ## 1.2.0 — 2026-12-29
 
 The release that turns TiltSecret into something you can install.

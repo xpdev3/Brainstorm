@@ -250,7 +250,9 @@ public final class MainActivity extends Activity {
         }
         try {
             WallpaperManager manager = WallpaperManager.getInstance(this);
-            manager.setWallpaper(lastBitmap);
+            // setBitmap is the framework overload that exists from API 5 through the current
+            // release; the deprecated setWallpaper(InputStream) is not what we want here.
+            manager.setBitmap(lastBitmap);
             Toast.makeText(this, "Wallpaper set. Look along the glass from the port side.",
                     Toast.LENGTH_LONG).show();
             status.setText("Wallpaper set  |  eye 120 mm behind the port, 35 mm above the desk");

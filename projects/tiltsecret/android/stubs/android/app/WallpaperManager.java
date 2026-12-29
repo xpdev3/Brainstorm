@@ -14,8 +14,16 @@ public class WallpaperManager {
         return null;
     }
 
-    /** Deprecated since API 24 but stable in signature and still implemented on every release. */
-    public void setWallpaper(Bitmap fullImage) throws IOException {
+    /**
+     * Sets the wallpaper from a bitmap. API 5, deprecated in API 24 but still implemented on every
+     * release, so it is the one overload that works from minSdk 21 up to the current platform.
+     *
+     * <p>There is deliberately no {@code setWallpaper(Bitmap)} here: the framework only has
+     * {@code setWallpaper(InputStream)} (deprecated) and {@code setBitmap(...)}. A stub that invents
+     * the missing overload compiles happily and then dies on the device with
+     * {@code NoSuchMethodError}.</p>
+     */
+    public void setBitmap(Bitmap fullImage) throws IOException {
     }
 
     public boolean isWallpaperSupported() {

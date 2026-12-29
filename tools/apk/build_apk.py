@@ -15,7 +15,7 @@ Everything it needs is a JDK (or just a JRE plus the compiler jar), ``d8``, ``ap
 repository. See ``tools/apk/README.md`` for the jars and the environment variables that point at
 them.
 
-    python3 tools/apk/build_apk.py --out dist/tiltsecret-1.2.0.apk
+    python3 tools/apk/build_apk.py --out dist/tiltsecret-1.2.1.apk
 """
 
 import argparse
@@ -29,6 +29,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import axml  # noqa: E402  (local module)
+import dexref  # noqa: E402  (local module)
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = ROOT / "projects" / "tiltsecret"
@@ -38,7 +39,8 @@ STUB_SRC = PROJECT / "android" / "stubs"
 MANIFEST = PROJECT / "android" / "AndroidManifest.xml"
 
 APP_ID = "brainstorm.tiltsecret"
-VERSION = "1.2.0"
+VERSION = "1.2.1"
+VERSION_CODE = 2
 MIN_API = 21
 
 KEYSTORE_ALIAS = "tiltsecret"
@@ -109,19 +111,19 @@ def main():
     print("  d8        : " + str(d8))
 
     # ---- 1. framework stubs -------------------------------------------------
-    print("\n[1/7] framework stubs")
+    print("\n[1/8] framework stubs")
     stub_files = java_sources(STUB_SRC)
     run([java, "-jar", ecj, "-8", "-nowarn", "-proc:none", "-d", stubs_out] + stub_files)
 
     # ---- 2. engine + app ----------------------------------------------------
-    print("\n[2/7] engine and app classes")
+    print("\n[2/8] engine and app classes")
     sources = java_sources(ENGINE_SRC, APP_SRC)
     print("  sources   : %d files" % len(sources))
     run([java, "-jar", ecj, "-8", "-nowarn", "-proc:none",
          "-cp", stubs_out, "-d", classes] + sources)
 
     # ---- 3. dex -------------------------------------------------------------
-    print("\n[3/7] classes.dex")
+    print("\n[3/8] classes.dex")
     class_files = [str(p) for p in sorted(classes.rglob("*.class"))]
     print("  class files: %d" % len(class_files))
     run([java, "-cp", d8, "com.android.tools.r8.D8", "--min-api", str(MIN_API),
@@ -131,8 +133,32 @@ def main():
         raise SystemExit("d8 did not produce classes.dex")
     print("  classes.dex: %d bytes" % dex.stat().st_size)
 
-    # ---- 4. manifest --------------------------------------------------------
-    print("\n[4/7] binary AndroidManifest.xml")
+
+    # ---- 4. framework API audit ---------------------------------------------
+    print("\n[4/8] framework API audit")
+    allowed = {}
+    for line in (Path(__file__).resolve().parent / "framework-api.txt").read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        member = line.split()[0]
+        allowed[member] = line[len(member):].strip()
+    referenced = dexref.Dex(dex).framework_members()
+    unknown = [member for member in referenced if member not in allowed]
+    print("  framework members referenced: %d (all listed in framework-api.txt)" % len(referenced))
+    if unknown:
+        for member in unknown:
+            print("    not documented: " + member)
+        raise SystemExit(
+            "the dex references framework members that framework-api.txt does not list.\n"
+            "Check each one against the platform API, fix the stub if the member does not exist, "
+            "then add it to tools/apk/framework-api.txt.")
+    stale = sorted(set(allowed) - set(referenced))
+    if stale:
+        print("  (listed but no longer referenced: %d)" % len(stale))
+
+    # ---- 5. manifest --------------------------------------------------------
+    print("\n[5/8] binary AndroidManifest.xml")
     manifest_bytes = axml.encode(MANIFEST)
     decoded = axml.describe(manifest_bytes)
     (build / "AndroidManifest.xml").write_bytes(manifest_bytes)
@@ -140,7 +166,7 @@ def main():
                                                   decoded[0][0]))
 
     # ---- 5. package ---------------------------------------------------------
-    print("\n[5/7] package")
+    print("\n[6/8] package")
     payload = build / "unsigned.apk"
     with zipfile.ZipFile(payload, "w", zipfile.ZIP_DEFLATED) as archive:
         for name, data in (("AndroidManifest.xml", manifest_bytes),
@@ -157,7 +183,7 @@ def main():
         return
 
     # ---- 6. sign ------------------------------------------------------------
-    print("\n[6/7] sign")
+    print("\n[7/8] sign")
     keystore = Path(args.keystore) if args.keystore else build / "tiltsecret.keystore"
     if not keystore.exists():
         print("  creating " + str(keystore))
@@ -177,7 +203,7 @@ def main():
          keystore, KEYSTORE_PASSWORD, KEYSTORE_ALIAS, KEYSTORE_PASSWORD, payload, out])
 
     # ---- 7. verify ----------------------------------------------------------
-    print("\n[7/7] verify")
+    print("\n[8/8] verify")
     run([java, "-cp", os.pathsep.join([str(driver), str(apksig)]), "ApkSign", "verify", out])
     with zipfile.ZipFile(out) as archive:
         names = archive.namelist()
@@ -200,7 +226,7 @@ def main():
     print("size      : %d bytes" % out.stat().st_size)
     print("sha256    : %s" % digest)
     print("package   : %s" % APP_ID)
-    print("version   : %s (code 1)" % VERSION)
+    print("version   : %s (code %d)" % (VERSION, VERSION_CODE))
 
 
 if __name__ == "__main__":

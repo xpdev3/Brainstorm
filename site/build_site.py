@@ -18,7 +18,7 @@ DOCS = ROOT / "docs"
 MEDIA = ROOT / "media"
 
 # served straight from the Pages folder, so the download works from the deployed origin
-APK_FILE = "tiltsecret-1.2.0.apk"
+APK_FILE = "tiltsecret-1.2.1.apk"
 APK_URL = APK_FILE
 REPO_URL = "https://github.com/xpdev3/Brainstorm"
 DRIVE_URL = "https://drive.google.com/drive/folders/1k0p0k1Cl3TwS7v8Zinb_FBaP7aRV05uS"
@@ -129,7 +129,7 @@ def main():
     <a class="btn primary" href="{APK_URL}">Download the APK · 29 KB</a>
     <a class="btn ghost" href="{REPO_URL}">Read the source</a>
   </div>
-  <p class="meta">Android 5.0+ · signed v1+v2+v3 · package brainstorm.tiltsecret · v1.2.0</p>
+  <p class="meta">Android 5.0+ · signed v1+v2+v3 · package brainstorm.tiltsecret · v1.2.1</p>
 </div>
 
 <div class="wrap" style="padding-bottom:30px">
@@ -210,7 +210,7 @@ javac -d out projects/chirpdrop/src/ChirpDrop.java
 java  -cp out ChirpDrop encode "SEC-KEY:77A9-F012" out.wav
 
 <span class="c"># the APK (needs ECJ, D8 and apksig — see tools/apk/README.md)</span>
-python3 tools/apk/build_apk.py --out dist/tiltsecret-1.2.0.apk</pre>
+python3 tools/apk/build_apk.py --out dist/tiltsecret-1.2.1.apk</pre>
 </div></section>
 
 <footer><div class="wrap">

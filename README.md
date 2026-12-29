@@ -5,8 +5,8 @@ no image or audio libraries — one draws an anamorphic wallpaper, the other sho
 speaker.
 
 **Live:** **[tiltsecret.vercel.app](https://tiltsecret.vercel.app)** ·
-**APK:** **[dist/tiltsecret-1.2.0.apk](dist/tiltsecret-1.2.0.apk)** ·
-**Release:** [v1.2.0](https://github.com/xpdev3/Brainstorm/releases/tag/v1.2.0) ·
+**APK:** **[dist/tiltsecret-1.2.1.apk](dist/tiltsecret-1.2.1.apk)** ·
+**Release:** [v1.2.1](https://github.com/xpdev3/Brainstorm/releases/tag/v1.2.1) ·
 **Changelog:** [CHANGELOG.md](CHANGELOG.md) ·
 **Docs vault:** [Google Drive](https://drive.google.com/drive/folders/1k0p0k1Cl3TwS7v8Zinb_FBaP7aRV05uS)
 
@@ -59,11 +59,11 @@ same `Renderer`.
 
 | | |
 |---|---|
-| package | `brainstorm.tiltsecret` 1.2.0 (code 1) |
+| package | `brainstorm.tiltsecret` 1.2.1 (code 2) |
 | requirements | Android 5.0+ (minSdk 21, targetSdk 33) |
 | permission | `SET_WALLPAPER` (normal) |
 | signing | v1 + v2 + v3, RSA-2048, self-signed |
-| artefact | `dist/tiltsecret-1.2.0.apk` — 29 007 B, sha256 `b2e0d824c7de94410bf3933d409994bcc830f993882b2ba27d3a445bb67adf67` |
+| artefact | `dist/tiltsecret-1.2.1.apk` — 29 007 B, sha256 `addfcc7430fe646c3ac32ce0b136a3e9f79412ddfaf2208b9cb93d6ef49d1429` |
 
 Install: enable *install unknown apps* for your browser or file manager, open the APK, then look
 along the glass from the charging port.
@@ -74,13 +74,16 @@ There is no Android SDK here, and no Gradle. `tools/apk/build_apk.py` builds the
 repository alone:
 
 ```
-ECJ → .class   →   D8 → classes.dex   →   axml.py → binary AndroidManifest.xml
-               →   zip   →   apksig (v1+v2+v3)   →   verify
+ECJ → .class → D8 → classes.dex → framework API audit → axml.py → binary AndroidManifest.xml
+     → zip → apksig (v1+v2+v3) → verify
 ```
 
 The app is compiled against hand-written framework stubs
 (`projects/tiltsecret/android/stubs`) that mirror the real Android signatures; the stubs are never
-packaged, and the build checks the dex and the manifest before it signs anything. See
+packaged. Because a stub can declare a method the platform does not have — which compiles, then
+dies on the phone with `NoSuchMethodError` — the build now audits every framework member in the
+dex against [`tools/apk/framework-api.txt`](tools/apk/framework-api.txt) and refuses to sign a
+reference that is not documented there. See
 [`tools/apk/README.md`](tools/apk/README.md) for the four jars/tools it needs and the exact
 commands. The app has no resources, so the manifest is the only binary XML in the APK — and the
 launcher shows the default Android icon.
@@ -126,6 +129,44 @@ Everything here was measured on this machine, not estimated:
 | APK signature | `v1 ✓ v2 ✓ v3 ✓` verified by apksig |
 | APK manifest | `aapt2 dump badging` reads package, version, SDKs, permission, launchable activity |
 | dex contents | 19 classes, all `brainstorm.*`; zero `android.*` framework stubs packaged |
+| framework calls | 43 `android/…` members, each checked against the platform API and listed in `framework-api.txt` |
+| render smoke test | 5 themes at 1080 × 2400, `.bmp` == previewed pixels, 13 awkward messages, 6 screen sizes |
+
+---
+
+## Testing
+
+The engine is the part the app runs, so it is tested on the JVM without a phone or an emulator:
+
+```bash
+javac -d out projects/tiltsecret/src/brainstorm/tilt/*.java \
+      projects/tiltsecret/test/RenderSmokeTest.java
+java -Xmx512m -cp out RenderSmokeTest
+```
+
+```
+== every theme at 1080x2400 (what onCreate renders) ==
+PASS  theme slate: renders 1080x2400   250 ms, ink 22608
+PASS  theme slate: saved .bmp equals the previewed pixels   7776054 bytes
+...
+== messages a user can actually type ==
+PASS  message [a very long sentence that the greedy wrapper has to fold into several lines]
+PASS  message [h?llo] ... PASS  message [???"] ...
+== screen sizes ==
+PASS  320x480 ... PASS  1440x3200 ... PASS  100x100
+
+ALL CHECKS PASSED
+```
+
+For the package itself, the checks that catch real breakage are:
+
+| what | how |
+|---|---|
+| installable container | `unzip -t`, entry list, no framework stubs packaged |
+| binary manifest | `aapt2 dump badging` + `aapt2 dump xmltree` read back package, version, SDKs, permission, activity |
+| signatures | apksig verifies v1 + v2 + v3 |
+| framework calls | every `android/…` member in the dex is listed in `tools/apk/framework-api.txt` |
+| what the buttons do | the JVM smoke test above, on the same `Renderer` the activity calls |
 
 ---
 
@@ -134,9 +175,10 @@ Everything here was measured on this machine, not estimated:
 ```
 projects/tiltsecret/src/brainstorm/tilt/     the engine (8 classes, no dependencies)
 projects/tiltsecret/android/                 manifest, activity, framework stubs
+projects/tiltsecret/test/RenderSmokeTest.java  what the app renders, checked on the JVM
 projects/tiltsecret/sql/device_vault.sql     device_profiles + tilt_vault schema, sample rows
 projects/chirpdrop/src/ChirpDrop.java        the acoustic modem, one file
-tools/apk/                                   SDK-free APK builder (AXML encoder, signer, script)
+tools/apk/                                   SDK-free APK builder (AXML encoder, signer, dex audit)
 site/build_site.py                           generates the deployed page in docs/
 docs/                                        what Vercel serves: the landing page + renders
 dist/                                        the signed APK

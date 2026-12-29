@@ -212,18 +212,24 @@ def _element(sp, element, is_start):
             if name not in ATTR_IDS:
                 raise AxmlError("no frozen resource id known for android:%s" % name)
             raw, data_type, data = _typed_value(sp, name, value, True)
-            attrs.append((ATTR_IDS[name], sp.ref(name), raw, data_type, data))
+            attrs.append((ATTR_IDS[name], sp.ref(ANDROID_NS), sp.ref(name), raw, data_type, data))
         elif key == "package":
             raw, data_type, data = _typed_value(sp, key, value, False)
-            attrs.append((0, sp.ref(key), raw, data_type, data))
+            attrs.append((0, NO_ENTRY, sp.ref(key), raw, data_type, data))
         else:
             raise AxmlError("attribute %r is neither android: nor the package name" % key)
     attrs.sort(key=lambda a: a[0])       # aapt stores attributes in ascending resource id order
 
-    ext = struct.pack("<IIHHHHHH", NO_ENTRY, sp.ref(element.tag), 20, 20, len(attrs), 1, 0, 0)
+    # idIndex points at the android:id attribute; aapt writes 0 when there is none.
+    id_index = 0
+    for position, attr in enumerate(attrs):
+        if attr[1] == sp.ref(ANDROID_NS) and sp.strings[attr[2]] == "id":
+            id_index = position
+            break
+    ext = struct.pack("<IIHHHHHH", NO_ENTRY, sp.ref(element.tag), 20, 20, len(attrs), id_index, 0, 0)
     payload = bytearray()
-    for res_id, name_ref, raw, data_type, data in attrs:
-        payload += struct.pack("<IIIHBBI", NO_ENTRY, name_ref, raw, 8, 0, data_type, data)
+    for res_id, ns_ref, name_ref, raw, data_type, data in attrs:
+        payload += struct.pack("<IIIHBBI", ns_ref, name_ref, raw, 8, 0, data_type, data)
     header_size = 16
     size = header_size + len(ext) + len(payload)
     return struct.pack("<HHIII", RES_XML_START_ELEMENT_TYPE, header_size, size, 1, NO_ENTRY) \

@@ -12,7 +12,11 @@ __pycache__/
 
 # apk build scratch
 build/
-*.keystore
+dist/
+*.idsig
+# ...except the release keystore, which is committed on purpose so every build of this app
+# carries the same signing identity (demo key: alias tiltsecret, password tiltsecret)
+!tools/apk/tiltsecret.keystore
 
 # python tooling cache
 tools/**/__pycache__/

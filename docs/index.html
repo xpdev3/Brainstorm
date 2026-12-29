@@ -77,7 +77,7 @@
   <nav>
     <a href="https://github.com/xpdev3/Brainstorm">GitHub</a>
     <a href="https://drive.google.com/drive/folders/1k0p0k1Cl3TwS7v8Zinb_FBaP7aRV05uS">Drive vault</a>
-    <a href="tiltsecret-1.2.2.apk">APK</a>
+    <a href="tiltsecret-1.2.3.apk">APK</a>
   </nav>
 </div></header>
 
@@ -88,10 +88,10 @@
   charging port and the message <strong>stands up off the glass</strong> — correct proportions,
   correct kerning, floating above the desk. One 7.7 MB BMP from 1 360 lines of Java.</p>
   <div class="buttons">
-    <a class="btn primary" href="tiltsecret-1.2.2.apk">Download the APK · 29 KB</a>
+    <a class="btn primary" href="tiltsecret-1.2.3.apk">Download the APK · 32 KB</a>
     <a class="btn ghost" href="https://github.com/xpdev3/Brainstorm">Read the source</a>
   </div>
-  <p class="meta">Android 5.0+ · signed v1+v2+v3 · package brainstorm.tiltsecret · v1.2.2</p>
+  <p class="meta">Android 5.0+ · signed v1+v2+v3 · package brainstorm.tiltsecret · v1.2.3</p>
 </div>
 
 <div class="wrap" style="padding-bottom:30px">
@@ -155,7 +155,8 @@
     <tr><td>Desktop render, 1080 × 2400</td><td><code>7 776 054 B</code>, stride 3240, 0.37 s</td></tr>
     <tr><td>Same render after the Renderer refactor</td><td><code>byte-identical</code> to the archived release</td></tr>
     <tr><td>ChirpDrop modem round trip</td><td><code>"SEC-KEY:77A9-F012"</code> exact, clean and at ±4000 noise</td></tr>
-    <tr><td>APK signature</td><td><code>v1 ✓ v2 ✓ v3 ✓</code>, sha256 34d301a5…88b3</td></tr>
+    <tr><td>APK signature</td><td><code>v1 ✓ v2 ✓ v3 ✓</code> (<code>apksigner verify</code>), sha256 eea5d646…4395</td></tr>
+    <tr><td>APK the installer accepts</td><td>manifest and <code>resources.arsc</code> built by <code>aapt2</code>, packaged and aligned, signed by <code>apksigner</code> — the hand-written encoder whose output Android refused in 1.2.2 is no longer on the path</td></tr>
     <tr><td>Binary manifest</td><td><code>aapt2 dump badging</code> reads back name, version, sdk, permission, activity</td></tr>
     <tr><td>Framework API audit</td><td>59 <code>android/…</code> members in the dex, each checked against the platform API before signing</td></tr>
     <tr><td>Render smoke test</td><td>42 checks: 5 themes at 1080 × 2400, saved <code>.bmp</code> == previewed pixels, streamed export byte-identical, 7 glass-size cases, 13 awkward messages, 6 screen sizes</td></tr>
@@ -173,8 +174,8 @@ java  -cp out brainstorm.tilt.TiltSecret "STAY CURIOUS" --out secret.bmp
 javac -d out projects/chirpdrop/src/ChirpDrop.java
 java  -cp out ChirpDrop encode "SEC-KEY:77A9-F012" out.wav
 
-<span class="c"># the APK (needs ECJ, D8 and apksig — see tools/apk/README.md)</span>
-python3 tools/apk/build_apk.py --out dist/tiltsecret-1.2.2.apk</pre>
+<span class="c"># the APK (needs ECJ, D8, aapt2 and apksigner — see tools/apk/README.md)</span>
+python3 tools/apk/build_apk.py --out dist/tiltsecret-1.2.3.apk</pre>
 </div></section>
 
 <footer><div class="wrap">

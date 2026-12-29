@@ -6,16 +6,26 @@ What it does, in order:
 1. compiles the compile-time framework stubs (``android/**``) that stand in for ``android.jar``
 2. compiles the engine (``projects/tiltsecret/src``) and the app (``projects/tiltsecret/android/src``)
 3. converts the class files to ``classes.dex`` with the R8/D8 jar
-4. encodes ``AndroidManifest.xml`` to binary AXML
-5. zips ``AndroidManifest.xml`` + ``classes.dex``
-6. signs with apksig (v1 + v2 + v3), using a keystore it creates on first run
-7. verifies the signature and dumps the manifest back out
+4. audits the dex against the framework members the project is allowed to use
+5. runs ``aapt2 link``: binary ``AndroidManifest.xml`` *and* ``resources.arsc``
+6. zips and aligns ``AndroidManifest.xml`` + ``resources.arsc`` + ``classes.dex``
+7. signs with ``apksigner`` (v1 + v2 + v3) and the committed keystore
+8. verifies the signature and dumps the manifest back out
 
-Everything it needs is a JDK (or just a JRE plus the compiler jar), ``d8``, ``apksig`` and this
-repository. See ``tools/apk/README.md`` for the jars and the environment variables that point at
-them.
+Steps 5-8 live in ``package_apk.py``. They use Google's own tools (``aapt2`` and
+``apksigner.jar``, both shipped inside apktool's jar) rather than the hand-written AXML encoder in
+``axml.py``, because 1.2.2 shipped an APK that passed every local check and was still refused by a
+phone with "There was a problem parsing the package".
 
-    python3 tools/apk/build_apk.py --out dist/tiltsecret-1.2.2.apk
+Needs a JDK/JRE, ``d8`` (only when compiling), ``aapt2``, ``apksigner.jar`` and this repository.
+See ``tools/apk/README.md`` for the environment variables that point at them.
+
+    python3 tools/apk/build_apk.py --out dist/tiltsecret-1.2.3.apk
+
+When the Java sources have not changed, the dex can be reused and the packaging/signing exercised
+without a compiler:
+
+    python3 tools/apk/build_apk.py --reuse-dex build/apk/dex/classes.dex --out /tmp/x.apk
 """
 
 import argparse
@@ -39,8 +49,8 @@ STUB_SRC = PROJECT / "android" / "stubs"
 MANIFEST = PROJECT / "android" / "AndroidManifest.xml"
 
 APP_ID = "brainstorm.tiltsecret"
-VERSION = "1.2.2"
-VERSION_CODE = 3
+VERSION = "1.2.3"
+VERSION_CODE = 4
 MIN_API = 21
 
 KEYSTORE_ALIAS = "tiltsecret"
@@ -85,14 +95,18 @@ def main():
                         help="PKCS12 keystore (created on first run if missing)")
     parser.add_argument("--unsigned", action="store_true",
                         help="stop after packaging, do not sign")
+    parser.add_argument("--reuse-dex", default=None, metavar="PATH",
+                        help="skip compilation and package this existing classes.dex "
+                             "(useful when ECJ/D8 are unavailable but the code is unchanged)")
     args = parser.parse_args()
 
     java = os.environ.get("JAVA") or shutil.which("java")
     if not java:
         raise SystemExit("no java found; set JAVA=/path/to/java")
-    ecj = env_path("ECJ")
-    d8 = env_path("D8")
-    apksig = env_path("APKSIG", required=not args.unsigned)
+    ecj = env_path("ECJ", required=not args.reuse_dex)
+    d8 = env_path("D8", required=not args.reuse_dex)
+    aapt2 = os.environ.get("AAPT2") or shutil.which("aapt2")
+    apksigner = os.environ.get("APKSIGNER") or shutil.which("apksigner")
 
     build = Path(args.build_dir)
     if build.exists():
@@ -110,28 +124,35 @@ def main():
     print("  compiler  : " + str(ecj))
     print("  d8        : " + str(d8))
 
-    # ---- 1. framework stubs -------------------------------------------------
-    print("\n[1/8] framework stubs")
-    stub_files = java_sources(STUB_SRC)
-    run([java, "-jar", ecj, "-8", "-nowarn", "-proc:none", "-d", stubs_out] + stub_files)
+    if args.reuse_dex:
+        print("\n[1-3/8] reusing an existing dex (compilation skipped)")
+        dex = Path(args.reuse_dex).resolve()
+        if not dex.exists():
+            raise SystemExit("no dex at " + str(dex))
+        print("  classes.dex: %d bytes (%s)" % (dex.stat().st_size, dex))
+    else:
+        # ---- 1. framework stubs -------------------------------------------------
+        print("\n[1/8] framework stubs")
+        stub_files = java_sources(STUB_SRC)
+        run([java, "-jar", ecj, "-8", "-nowarn", "-proc:none", "-d", stubs_out] + stub_files)
 
-    # ---- 2. engine + app ----------------------------------------------------
-    print("\n[2/8] engine and app classes")
-    sources = java_sources(ENGINE_SRC, APP_SRC)
-    print("  sources   : %d files" % len(sources))
-    run([java, "-jar", ecj, "-8", "-nowarn", "-proc:none",
-         "-cp", stubs_out, "-d", classes] + sources)
+        # ---- 2. engine + app ----------------------------------------------------
+        print("\n[2/8] engine and app classes")
+        sources = java_sources(ENGINE_SRC, APP_SRC)
+        print("  sources   : %d files" % len(sources))
+        run([java, "-jar", ecj, "-8", "-nowarn", "-proc:none",
+             "-cp", stubs_out, "-d", classes] + sources)
 
-    # ---- 3. dex -------------------------------------------------------------
-    print("\n[3/8] classes.dex")
-    class_files = [str(p) for p in sorted(classes.rglob("*.class"))]
-    print("  class files: %d" % len(class_files))
-    run([java, "-cp", d8, "com.android.tools.r8.D8", "--min-api", str(MIN_API),
-         "--output", dex_out] + class_files)
-    dex = dex_out / "classes.dex"
-    if not dex.exists():
-        raise SystemExit("d8 did not produce classes.dex")
-    print("  classes.dex: %d bytes" % dex.stat().st_size)
+        # ---- 3. dex -------------------------------------------------------------
+        print("\n[3/8] classes.dex")
+        class_files = [str(p) for p in sorted(classes.rglob("*.class"))]
+        print("  class files: %d" % len(class_files))
+        run([java, "-cp", d8, "com.android.tools.r8.D8", "--min-api", str(MIN_API),
+             "--output", dex_out] + class_files)
+        dex = dex_out / "classes.dex"
+        if not dex.exists():
+            raise SystemExit("d8 did not produce classes.dex")
+        print("  classes.dex: %d bytes" % dex.stat().st_size)
 
 
     # ---- 4. framework API audit ---------------------------------------------
@@ -158,68 +179,36 @@ def main():
         print("  (listed but no longer referenced: %d)" % len(stale))
 
     # ---- 5. manifest --------------------------------------------------------
-    print("\n[5/8] binary AndroidManifest.xml")
-    manifest_bytes = axml.encode(MANIFEST)
-    decoded = axml.describe(manifest_bytes)
-    (build / "AndroidManifest.xml").write_bytes(manifest_bytes)
-    print("  %d bytes, %d elements, root <%s>" % (len(manifest_bytes), len(decoded),
-                                                  decoded[0][0]))
-
-    # ---- 5. package ---------------------------------------------------------
-    print("\n[6/8] package")
-    payload = build / "unsigned.apk"
-    with zipfile.ZipFile(payload, "w", zipfile.ZIP_DEFLATED) as archive:
-        for name, data in (("AndroidManifest.xml", manifest_bytes),
-                           ("classes.dex", dex.read_bytes())):
-            info = zipfile.ZipInfo(name, date_time=(2026, 12, 29, 12, 0, 0))
-            info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o644 << 16
-            archive.writestr(info, data)
-    print("  %s (%d bytes)" % (payload.name, payload.stat().st_size))
-
-    if args.unsigned:
-        shutil.copyfile(payload, out)
-        print("\nunsigned APK -> %s" % out)
-        return
-
-    # ---- 6. sign ------------------------------------------------------------
-    print("\n[7/8] sign")
-    keystore = Path(args.keystore) if args.keystore else build / "tiltsecret.keystore"
-    if not keystore.exists():
-        print("  creating " + str(keystore))
-        keytool = shutil.which("keytool")
-        command = [keytool] if keytool else [java, "sun.security.tools.keytool.Main"]
-        run(command + ["-genkeypair", "-keystore", keystore, "-storetype", "PKCS12",
-                       "-alias", KEYSTORE_ALIAS, "-keyalg", "RSA", "-keysize", "2048",
-                       "-validity", "10000", "-dname", KEYSTORE_DNAME,
-                       "-storepass", KEYSTORE_PASSWORD, "-keypass", KEYSTORE_PASSWORD,
-                       "-noprompt"], stdout=subprocess.DEVNULL)
-
-    driver = build / "signer"
-    driver.mkdir(exist_ok=True)
-    run([java, "-jar", ecj, "-8", "-nowarn", "-cp", apksig, "-d", driver,
-         str(Path(__file__).resolve().parent / "ApkSign.java")])
-    run([java, "-cp", os.pathsep.join([str(driver), str(apksig)]), "ApkSign", "sign",
-         keystore, KEYSTORE_PASSWORD, KEYSTORE_ALIAS, KEYSTORE_PASSWORD, payload, out])
-
-    # ---- 7. verify ----------------------------------------------------------
+    # ---- 5-8. manifest, package, align, sign, verify ------------------------
+    # aapt2 produces the binary manifest *and* resources.arsc; apksigner produces the
+    # v1+v2+v3 signatures. The hand-written AXML encoder is kept only as a fallback, because
+    # 1.2.2 proved that an APK can pass every local check and still be rejected by a phone.
+    print("\n[5/8] aapt2 link  (binary manifest + resources.arsc)")
+    print("\n[6/8] package + align")
+    print("\n[7/8] apksigner (v1 + v2 + v3)")
     print("\n[8/8] verify")
-    run([java, "-cp", os.pathsep.join([str(driver), str(apksig)]), "ApkSign", "verify", out])
+    packager = Path(__file__).resolve().parent / "package_apk.py"
+    command = [sys.executable, str(packager), "--dex", str(dex), "--out", str(out),
+               "--min-sdk", str(MIN_API)]
+    if args.unsigned:
+        command.append("--unsigned")
+    env = dict(os.environ)
+    env.setdefault("JAVA", java)
+    if aapt2:
+        env.setdefault("AAPT2", aapt2)
+    if apksigner:
+        env.setdefault("APKSIGNER", apksigner)
+    run(command, env=env)
+
     with zipfile.ZipFile(out) as archive:
         names = archive.namelist()
         print("  entries   : " + ", ".join(names))
-        if names.count("AndroidManifest.xml") != 1 or "classes.dex" not in names:
-            raise SystemExit("APK is missing the manifest or the dex")
+        for required in ("AndroidManifest.xml", "resources.arsc", "classes.dex"):
+            if required not in names:
+                raise SystemExit("APK is missing " + required)
         for name in names:
             if name.startswith("android/"):
                 raise SystemExit("framework stubs leaked into the APK: " + name)
-    aapt2 = os.environ.get("AAPT2")
-    if aapt2 and Path(aapt2).exists():
-        print("\n  aapt2 dump badging:")
-        result = subprocess.run([aapt2, "dump", "badging", str(out)],
-                                capture_output=True, text=True)
-        for line in (result.stdout or result.stderr).splitlines()[:12]:
-            print("    " + line)
 
     digest = hashlib.sha256(out.read_bytes()).hexdigest()
     print("\nAPK       : %s" % out)

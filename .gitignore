@@ -1,0 +1,7 @@
+# build output
+out/
+*.class
+
+# scratch renders (regenerate with tools/*_ref.py)
+/tmp/
+*.bmp.verify

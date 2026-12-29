@@ -3,6 +3,36 @@
 All notable changes to this repository. Versions follow semver; the APK's `versionName` matches the
 release tag, and `versionCode` increments by one per shipped build.
 
+## Unreleased — the illusion, in motion
+
+The wallpaper is a still image; on the lock screen it can only ever be still. So the illusion moved
+to where it can move: the landing page now runs the projection live, and you can put your eye
+anywhere you like and watch the message stand up or smear back into the stripes.
+
+### Added
+- **A live illusion on the landing page** (`docs/index.html`, `site/illusion.js`). Left canvas: the
+  file that goes on the glass. Right canvas: the same wallpaper seen from a moving eye, with a
+  12-second drift, pointer dragging, and five theme chips. It runs the engine's own inverse raycast
+  in JavaScript against the exported ink mask and distance field — no video, no mock-up.
+- **`tools/preview/`** — `BillboardExport.java` (dumps the billboard as a PPM),
+  `make_illusion_assets.py` (turns it into a 21 KB PNG plus the optics constants),
+  `render_js.js` (head-less Node driver), `check_illusion_js.py` (the build check) and
+  `check_page.js` (stub-DOM smoke test of the page script).
+- **The check itself**, three stages, all passing:
+  - the JavaScript wallpaper is **byte-identical** to the Java one — `max channel diff 0` over
+    162 000 pixels;
+  - the view from the design eye **is** the readable billboard — `max channel diff 0`;
+  - the reveal curve, measured as anisotropy rather than pixel correlation, because the stripes
+    are high frequency and a two-pixel shift of a legible message scores near zero:
+    `×1.00` at the design eye, `×0.92` leaning back a tenth, `×2.00` at twice the eye height,
+    `×3.34` at four times.
+
+### Fixed
+- **`--h` could not be used.** `TiltSecret.main()` treated any `-h`/`--h` key as the help switch, so
+  the flag documented as the eye height printed the usage text and exited. Now only a bare `-h` is
+  help; `--h 35` sets the height. (`-h` is also spelled out in the usage text.) The Android app
+  parses its own arguments and never went through this path, so the shipped APK is unaffected.
+
 ## 1.2.3 — 2026-12-29
 
 **1.2.2 could not be installed.** Android answered "There was a problem parsing the package" for

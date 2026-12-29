@@ -1,0 +1,137 @@
+# Changelog
+
+All notable changes to this repository. Versions follow semver; the APK's `versionName` matches the
+release tag, and `versionCode` increments by one per shipped build.
+
+## 1.2.2 — 2026-12-29
+
+A second pass over the 1.2.1 app, reading it the way a crash would read it. Everything below was a
+real defect in shipped code, and every fix is covered by the JVM smoke test or the dex audit.
+
+### Fixed
+- **"Set wallpaper" set the wrong wallpaper.** `setBitmap(Bitmap)` writes the *home* screen; the app
+  is a lock-screen secret. It now calls `setBitmap(bitmap, null, true, FLAG_LOCK)` on API 24+ and
+  falls back to the one-argument call only where there is no separate lock wallpaper — reporting
+  which one happened instead of claiming success.
+- **Rotating the phone threw the message away.** No `onSaveInstanceState`, so any configuration
+  change reset the text to `STAY CURIOUS` and the theme to `slate`. The message and theme now
+  survive rotation; the render is repeated from the restored state.
+- **"Save .bmp" re-rendered from scratch and could save the wrong picture.** It built a second
+  `Renderer` and named the file after the theme button's *current* label, so saving right after a
+  theme tap produced one theme's pixels under another theme's name. It now streams the renderer that
+  produced the preview, so the file cannot drift from what is on screen.
+- **"Save .bmp" wrote somewhere no phone can find.** The file went to app-private external storage,
+  which file managers cannot open from Android 11 on. On Android 10+ it now goes through MediaStore
+  into the shared gallery (no storage permission needed for the app's own insert); app storage is
+  the fallback, and its path is still printed.
+- **The theme button stayed live during a render**, so the label and the bitmap could disagree.
+  Theme and Render are locked while rendering, and the wallpaper/export buttons only unlock after a
+  successful render.
+- **Every failure read "Wallpaper failed".** `OutOfMemoryError` and `SecurityException` were eaten by
+  one broad catch. `describe(Throwable)` now names the cause, and a failed lock-screen write falls
+  back to the home screen instead of giving up.
+- **The hint text was invisible** — the framework's default hint grey on the app's own dark panel;
+  it is now explicitly the secondary colour.
+- **The glass size was hard-coded at 70 × 155 mm** regardless of the device, which changes the
+  projection and therefore the angle the message resolves at. `GlassSize` measures the panel from
+  the display metrics and rejects nonsense (a reported 13" tablet or a 2" phone) in favour of the
+  fallback; the app and the smoke test share it.
+
+### Added
+- `projects/tiltsecret/src/brainstorm/tilt/GlassSize.java` — pure Java, no `android.*` imports, so
+  the measurement rule is testable on the JVM.
+- `Renderer.writeBmp(OutputStream)` / `BmpWriter(OutputStream, …)` — the export streams into any
+  sink, which is what the gallery path needs. The smoke test asserts the streamed bytes are
+  byte-identical to the file bytes for all five themes.
+- Framework stubs for `ContentResolver`, `ContentValues`, `Uri`, `MediaStore`, `Build$VERSION`,
+  `android.graphics.Rect`, and `Activity.onSaveInstanceState` / `DisplayMetrics.xdpi` / `ydpi`.
+  `Build.VERSION.SDK_INT` is deliberately **not** a compile-time constant in the stub: a
+  `static final int = 0` would be inlined by javac and the API-29 branch would be dead code.
+- `tools/apk/dexref.py --annotate` now reads its notes from `framework-api.txt`; the second,
+  hand-maintained copy of the notes had already drifted within one release.
+- The dex audit grew from 50 to **59 documented members** — the nine new references, each checked
+  against the platform API by hand before being allowed.
+
+### Verified
+- `RenderSmokeTest`: **42 checks**, `ALL CHECKS PASSED`. Seven glass-size cases (1080 × 2400 at
+  394 / 420 / 515 dpi measured; 1000 dpi, 200 dpi, 0 dpi and −1 dpi rejected), five themes at
+  1080 × 2400, saved `.bmp` equal to the previewed pixels (7 776 054 B), streamed export
+  byte-identical to the saved file.
+- Build: `[4/8]` audit 59/59 · classes.dex 42 232 B · APK 29 007 B · signature v1 ✓ v2 ✓ v3 ✓ ·
+  `aapt2 dump badging` reads `versionCode='3' versionName='1.2.2'`, minSdk 21, targetSdk 33,
+  permission `SET_WALLPAPER` only.
+
+## 1.2.1 — 2026-12-29
+
+Found by testing the 1.2.0 APK rather than trusting the build.
+
+### Fixed
+- **"Set wallpaper" did nothing.** The activity called `WallpaperManager.setWallpaper(Bitmap)`,
+  which does not exist in the platform API — 1.2.0's stub invented it, so the code compiled and
+  then threw `NoSuchMethodError` on the device, caught by the broad `catch` and shown as
+  "Wallpaper failed". The framework overload is `setBitmap(Bitmap)` (API 5, deprecated in 24, still
+  implemented), which is what the app calls now. This was the app's headline button.
+
+### Added
+- **Framework API audit** in the build (`tools/apk/dexref.py` + `tools/apk/framework-api.txt`): the
+  dex is parsed after dexing and every `android/…` member it references must be listed with its API
+  level. An undocumented member fails the build before anything is signed. Run against the 1.2.0
+  dex, the audit flags exactly one member — the bogus `setWallpaper`.
+- **`projects/tiltsecret/test/RenderSmokeTest.java`** — the app's render path, executed on the JVM:
+  all five themes at 1080 × 2400, saved `.bmp` compared byte-for-byte with the previewed pixels,
+  thirteen awkward messages (empty, long, accented, CJK, emoji, punctuation) and six screen sizes.
+- The dex dump itself (`dexref.py --classes`, `--framework`), so what is inside the package can be
+  read without the Android SDK.
+
+### Notes
+- `versionCode` 2, `versionName` 1.2.1; signatures v1 + v2 + v3 re-verified; `aapt2 dump badging`
+  reads back `versionCode='2' versionName='1.2.1'`.
+
+## 1.2.0 — 2026-12-29
+
+The release that turns TiltSecret into something you can install.
+
+### Added
+- **Android app** (`projects/tiltsecret/android`): a message field, five themes, render at the
+  device's own pixel size on a background thread, set as wallpaper through `WallpaperManager`, or
+  save the `.bmp`.
+- **`Renderer`** — the whole pipeline extracted into one class, shared by the CLI and the app, so
+  both produce byte-identical output.
+- **`tools/apk/`** — an APK builder with no Android SDK, no Gradle and no `android.jar`: ECJ against
+  hand-written framework stubs, D8 for dexing, a Python binary-AXML encoder for the manifest, and
+  apksig for v1 + v2 + v3 signing.
+- **`dist/tiltsecret-1.2.0.apk`** — signed, 29 007 B, `brainstorm.tiltsecret` 1.2.0, minSdk 21,
+  targetSdk 33.
+- **Landing page** (`site/build_site.py` → `docs/`) and its deployment at
+  https://tiltsecret.vercel.app/, with the APK downloadable from the same origin.
+- **README** rewritten: live link, screenshots, per-stage engine table, install steps, build
+  instructions, verification table.
+- Framework stubs for the pieces of `android.*` the app touches, kept out of the packaged dex.
+
+### Fixed
+- ChirpDrop's description in the docs: the modem is binary FSK (1200 Hz = 0, 2400 Hz = 1) with an
+  1800 Hz preamble, 640 samples per symbol — 25 baud — not three data tones.
+
+### Verified
+- Desktop render 1080 × 2400: 7 776 054 B, stride 3 240, 0.37 s.
+- Render after the refactor: byte-identical to the archived release (md5 `93ad1bde…`).
+- `aapt2 dump badging` reads back package, version, SDKs, permission and launchable activity.
+- apksig: v1 ✓ v2 ✓ v3 ✓.
+- ChirpDrop `selftest --noise 4000`: `SEC-KEY:77A9-F012` recovered with zero repairs.
+
+## 1.1 — 2026-12-28
+
+- Artifacts and documentation moved out of the repository into the Drive vault, with a two-file
+  summary in OneDrive and a Notion hub; the renderers in `tools/*_ref.py` produce and verify every
+  binary.
+- ChirpDrop protocol self-test wired up: all 16 Hamming nibbles and all 112 single-bit repairs,
+  clean and ±4000-noise frames bit-exact.
+
+## 1.0 — 2026-12-28
+
+- TiltSecret engine and CLI: 5 × 7 bit-packed font, greedy wrap with auto-fit, multi-source BFS
+  distance field for camouflage, inverse ray/plane projection with 2 × 2 supersampling, and a
+  hand-written little-endian 24-bit BMP writer. Core Java only.
+- ChirpDrop acoustic modem: 16 kHz mono binary FSK, Hamming(7,4), Barker-7 sync, Goertzel
+  demodulation, RIFF read/write by hand.
+- `projects/tiltsecret/sql/device_vault.sql`: device profiles and the tilt vault schema.

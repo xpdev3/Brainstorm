@@ -1,0 +1,70 @@
+# Framework members the TiltSecret dex is allowed to reference.
+#
+# Format: one dex descriptor per line, "<class>-><member><proto>", with the API level the
+# member first appeared in and a note. tools/apk/build_apk.py step 8 fails the build if the
+# dex references anything that is not in this file: a stub can declare a member the real
+# framework does not have, and the only symptom would be a NoSuchMethodError on a phone.
+#
+# Every line here was checked against the platform API by hand. 1.2.0 shipped with
+# WallpaperManager->setWallpaper(Bitmap)V, which does not exist; the framework overload is
+# setBitmap(Bitmap)V (API 5, deprecated in 24, still implemented). That is why this file exists.
+
+Landroid/app/Activity;-><init>()V                                                                    API 1
+Landroid/app/Activity;->onCreate(Landroid/os/Bundle;)V                                               API 1
+Landroid/app/Activity;->onSaveInstanceState(Landroid/os/Bundle;)V                                    API 1 (protected; restores the message and theme after a configuration change)
+Landroid/app/WallpaperManager;->getInstance(Landroid/content/Context;)Landroid/app/WallpaperManager; API 5
+Landroid/app/WallpaperManager;->setBitmap(Landroid/graphics/Bitmap;)V                                API 5 (deprecated in 24, still implemented)
+Landroid/app/WallpaperManager;->setBitmap(Landroid/graphics/Bitmap;Landroid/graphics/Rect;ZI)I       API 24 (FLAG_LOCK overload; the 1-arg setBitmap writes the HOME wallpaper)
+Landroid/content/ContentResolver;->insert(Landroid/net/Uri;Landroid/content/ContentValues;)Landroid/net/Uri; API 1
+Landroid/content/ContentResolver;->openOutputStream(Landroid/net/Uri;)Ljava/io/OutputStream;         API 1
+Landroid/content/ContentValues;-><init>()V                                                           API 1
+Landroid/content/ContentValues;->put(Ljava/lang/String;Ljava/lang/String;)V                          API 1
+Landroid/content/res/Resources;->getDisplayMetrics()Landroid/util/DisplayMetrics;                    API 1
+Landroid/graphics/Bitmap$Config;->ARGB_8888:Landroid/graphics/Bitmap$Config;                         API 1
+Landroid/graphics/Bitmap;->createBitmap([IIILandroid/graphics/Bitmap$Config;)Landroid/graphics/Bitmap; API 1
+Landroid/os/Build$VERSION;->SDK_INT:I                                                                API 1 (gallery export is 29+)
+Landroid/os/Bundle;->getInt(Ljava/lang/String;I)I                                                    API 1
+Landroid/os/Bundle;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;               API 12
+Landroid/os/Bundle;->putInt(Ljava/lang/String;I)V                                                    API 1
+Landroid/os/Bundle;->putString(Ljava/lang/String;Ljava/lang/String;)V                                API 1
+Landroid/provider/MediaStore$Images$Media;->EXTERNAL_CONTENT_URI:Landroid/net/Uri;                   API 1 (no permission needed for own inserts at 29+)
+Landroid/util/DisplayMetrics;->density:F                                                             API 1
+Landroid/util/DisplayMetrics;->heightPixels:I                                                        API 1
+Landroid/util/DisplayMetrics;->widthPixels:I                                                         API 1
+Landroid/util/DisplayMetrics;->xdpi:F                                                                API 1 (real panel density; sanity-checked before use)
+Landroid/util/DisplayMetrics;->ydpi:F                                                                API 1 (real panel density; sanity-checked before use)
+Landroid/widget/Button;-><init>(Landroid/content/Context;)V                                          API 1
+Landroid/widget/Button;->setEnabled(Z)V                                                              inherited from View
+Landroid/widget/Button;->setOnClickListener(Landroid/view/View$OnClickListener;)V                    inherited from View
+Landroid/widget/Button;->setText(Ljava/lang/CharSequence;)V                                          inherited from TextView
+Landroid/widget/Button;->setTextSize(F)V                                                             inherited from TextView
+Landroid/widget/EditText;-><init>(Landroid/content/Context;)V                                        API 1
+Landroid/widget/EditText;->getText()Ljava/lang/CharSequence;                                         API 1 (resolves to TextView.getText)
+Landroid/widget/EditText;->setHint(Ljava/lang/CharSequence;)V                                        inherited from TextView
+Landroid/widget/EditText;->setHintTextColor(I)V                                                      inherited from TextView
+Landroid/widget/EditText;->setSingleLine(Z)V                                                         inherited from TextView
+Landroid/widget/EditText;->setText(Ljava/lang/CharSequence;)V                                        inherited from TextView
+Landroid/widget/EditText;->setTextColor(I)V                                                          inherited from TextView
+Landroid/widget/EditText;->setTextSize(F)V                                                           inherited from TextView
+Landroid/widget/ImageView$ScaleType;->FIT_CENTER:Landroid/widget/ImageView$ScaleType;                API 1
+Landroid/widget/ImageView;-><init>(Landroid/content/Context;)V                                       API 1
+Landroid/widget/ImageView;->setAdjustViewBounds(Z)V                                                  API 1
+Landroid/widget/ImageView;->setBackgroundColor(I)V                                                   inherited from View
+Landroid/widget/ImageView;->setContentDescription(Ljava/lang/CharSequence;)V                         API 4, inherited from View
+Landroid/widget/ImageView;->setImageBitmap(Landroid/graphics/Bitmap;)V                               API 1
+Landroid/widget/ImageView;->setScaleType(Landroid/widget/ImageView$ScaleType;)V                      API 1
+Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V                                              API 1
+Landroid/widget/LinearLayout$LayoutParams;-><init>(IIF)V                                             API 1
+Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V                                    API 1
+Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V                                         inherited from ViewGroup
+Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V    inherited from ViewGroup
+Landroid/widget/LinearLayout;->setBackgroundColor(I)V                                                inherited from View
+Landroid/widget/LinearLayout;->setOrientation(I)V                                                    API 1
+Landroid/widget/LinearLayout;->setPadding(IIII)V                                                     inherited from View
+Landroid/widget/TextView;-><init>(Landroid/content/Context;)V                                        API 1
+Landroid/widget/TextView;->setPadding(IIII)V                                                         inherited from View
+Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V                                        API 1
+Landroid/widget/TextView;->setTextColor(I)V                                                          API 1
+Landroid/widget/TextView;->setTextSize(F)V                                                           API 1
+Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast; API 1
+Landroid/widget/Toast;->show()V                                                                      API 1

@@ -10,6 +10,7 @@ Re-run after changing copy or media:
     python3 site/build_site.py
 """
 
+import hashlib
 import shutil
 from pathlib import Path
 
@@ -18,7 +19,8 @@ DOCS = ROOT / "docs"
 MEDIA = ROOT / "media"
 
 # served straight from the Pages folder, so the download works from the deployed origin
-APK_FILE = "tiltsecret-1.2.2.apk"
+VERSION = "1.2.3"
+APK_FILE = "tiltsecret-%s.apk" % VERSION
 APK_URL = APK_FILE
 REPO_URL = "https://github.com/xpdev3/Brainstorm"
 DRIVE_URL = "https://drive.google.com/drive/folders/1k0p0k1Cl3TwS7v8Zinb_FBaP7aRV05uS"
@@ -30,7 +32,16 @@ def main():
     DOCS.mkdir(exist_ok=True)
     for name in ("hero.jpg", "app.jpg", "reveal.jpg"):
         shutil.copyfile(MEDIA / name, DOCS / name)
-    shutil.copyfile(ROOT / "dist" / APK_FILE, DOCS / APK_FILE)
+    source = ROOT / APK_FILE
+    if not source.exists():
+        source = ROOT / "dist" / APK_FILE
+    shutil.copyfile(source, DOCS / APK_FILE)
+
+    # facts read straight from the shipped file, so the page cannot drift from the artifact
+    apk_bytes = (DOCS / APK_FILE).read_bytes()
+    apk_kb = "%.0f KB" % (len(apk_bytes) / 1024.0)
+    apk_sha = hashlib.sha256(apk_bytes).hexdigest()
+    apk_sha_short = apk_sha[:8] + "…" + apk_sha[-4:]
 
     hero = "hero.jpg"
     app = "app.jpg"
@@ -124,12 +135,12 @@ def main():
   <h1>Type a secret.<br>Get a wallpaper that only tells it at an angle.</h1>
   <p class="lede">Lay the phone flat and it is softly striped noise. Put your eye down by the
   charging port and the message <strong>stands up off the glass</strong> — correct proportions,
-  correct kerning, floating above the desk. One 7.7 MB BMP from 1 360 lines of Java.</p>
+  correct kerning, floating above the desk. One 7.7 MB BMP from 1 889 lines of Java.</p>
   <div class="buttons">
-    <a class="btn primary" href="{APK_URL}">Download the APK · 29 KB</a>
+    <a class="btn primary" href="{APK_URL}">Download the APK · {apk_kb}</a>
     <a class="btn ghost" href="{REPO_URL}">Read the source</a>
   </div>
-  <p class="meta">Android 5.0+ · signed v1+v2+v3 · package brainstorm.tiltsecret · v1.2.2</p>
+  <p class="meta">Android 5.0+ · signed v1+v2+v3 · package brainstorm.tiltsecret · v{VERSION}</p>
 </div>
 
 <div class="wrap" style="padding-bottom:30px">
@@ -178,8 +189,9 @@ def main():
     <div class="card" style="margin-top:22px">
       <h3>Built without Android Studio</h3>
       <p>The APK is produced by <code style="font-family:var(--mono)">tools/apk/build_apk.py</code>:
-      ECJ compiles against hand-written framework stubs, D8 dexes, a Python AXML encoder writes the
-      binary manifest, apksig signs v1+v2+v3. No SDK, no Gradle, no android.jar.</p>
+      ECJ compiles against hand-written framework stubs, D8 dexes the result, <code>aapt2</code>
+      links the manifest and the resource table, <code>apksigner</code> signs v1+v2+v3. No SDK, no
+      Gradle, no android.jar.</p>
     </div>
   </div>
   <figure><img class="shot" src="{app}" alt="TiltSecret app screenshot"></figure>
@@ -193,7 +205,8 @@ def main():
     <tr><td>Desktop render, 1080 × 2400</td><td><code>7 776 054 B</code>, stride 3240, 0.37 s</td></tr>
     <tr><td>Same render after the Renderer refactor</td><td><code>byte-identical</code> to the archived release</td></tr>
     <tr><td>ChirpDrop modem round trip</td><td><code>"SEC-KEY:77A9-F012"</code> exact, clean and at ±4000 noise</td></tr>
-    <tr><td>APK signature</td><td><code>v1 ✓ v2 ✓ v3 ✓</code>, sha256 34d301a5…88b3</td></tr>
+    <tr><td>APK signature</td><td><code>v1 ✓ v2 ✓ v3 ✓</code> (<code>apksigner verify</code>), sha256 {apk_sha_short}</td></tr>
+    <tr><td>APK the installer accepts</td><td>manifest and <code>resources.arsc</code> built by <code>aapt2</code>, packaged and aligned, signed by <code>apksigner</code> — the hand-written encoder whose output Android refused in 1.2.2 is no longer on the path</td></tr>
     <tr><td>Binary manifest</td><td><code>aapt2 dump badging</code> reads back name, version, sdk, permission, activity</td></tr>
     <tr><td>Framework API audit</td><td>59 <code>android/…</code> members in the dex, each checked against the platform API before signing</td></tr>
     <tr><td>Render smoke test</td><td>42 checks: 5 themes at 1080 × 2400, saved <code>.bmp</code> == previewed pixels, streamed export byte-identical, 7 glass-size cases, 13 awkward messages, 6 screen sizes</td></tr>
@@ -211,8 +224,8 @@ java  -cp out brainstorm.tilt.TiltSecret "STAY CURIOUS" --out secret.bmp
 javac -d out projects/chirpdrop/src/ChirpDrop.java
 java  -cp out ChirpDrop encode "SEC-KEY:77A9-F012" out.wav
 
-<span class="c"># the APK (needs ECJ, D8 and apksig — see tools/apk/README.md)</span>
-python3 tools/apk/build_apk.py --out dist/tiltsecret-1.2.2.apk</pre>
+<span class="c"># the APK (needs ECJ, D8, aapt2 and apksigner — see tools/apk/README.md)</span>
+python3 tools/apk/build_apk.py --out dist/tiltsecret-1.2.3.apk</pre>
 </div></section>
 
 <footer><div class="wrap">

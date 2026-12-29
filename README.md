@@ -5,8 +5,8 @@ no image or audio libraries — one draws an anamorphic wallpaper, the other sho
 speaker.
 
 **Live:** **[tiltsecret.vercel.app](https://tiltsecret.vercel.app)** ·
-**APK:** **[dist/tiltsecret-1.2.2.apk](dist/tiltsecret-1.2.2.apk)** ·
-**Release:** [v1.2.2](https://github.com/xpdev3/Brainstorm/releases/tag/v1.2.2) ·
+**APK:** **[tiltsecret-1.2.3.apk](tiltsecret-1.2.3.apk)** ·
+**Release:** [v1.2.3](https://github.com/xpdev3/Brainstorm/releases/tag/v1.2.3) ·
 **Changelog:** [CHANGELOG.md](CHANGELOG.md) ·
 **Docs vault:** [Google Drive](https://drive.google.com/drive/folders/1k0p0k1Cl3TwS7v8Zinb_FBaP7aRV05uS)
 
@@ -59,11 +59,11 @@ to the CLI's output because both call the same `Renderer`.
 
 | | |
 |---|---|
-| package | `brainstorm.tiltsecret` 1.2.2 (code 3) |
+| package | `brainstorm.tiltsecret` 1.2.3 (code 4) |
 | requirements | Android 5.0+ (minSdk 21, targetSdk 33) |
 | permission | `SET_WALLPAPER` (normal) |
 | signing | v1 + v2 + v3, RSA-2048, self-signed |
-| artefact | `dist/tiltsecret-1.2.2.apk` — 29 007 B, sha256 `34d301a5284d743ee3fa43076fba038067ed4cd836c8efae3891d1321ecb88b3` |
+| artefact | [`tiltsecret-1.2.3.apk`](tiltsecret-1.2.3.apk) — 33 178 B, sha256 `eea5d646b0777138d294f09fa7b3f36d266219d273764fe956f1d59c46364395` |
 
 Install: enable *install unknown apps* for your browser or file manager, open the APK, then look
 along the glass from the charging port.
@@ -74,8 +74,9 @@ There is no Android SDK here, and no Gradle. `tools/apk/build_apk.py` builds the
 repository alone:
 
 ```
-ECJ → .class → D8 → classes.dex → framework API audit → axml.py → binary AndroidManifest.xml
-     → zip → apksig (v1+v2+v3) → verify
+ECJ → .class → D8 → classes.dex → framework API audit
+     → aapt2 link (AndroidManifest.xml + resources.arsc) → zip + align
+     → apksigner (v1+v2+v3) → verify
 ```
 
 The app is compiled against hand-written framework stubs
@@ -85,8 +86,11 @@ dies on the phone with `NoSuchMethodError` — the build now audits every framew
 dex against [`tools/apk/framework-api.txt`](tools/apk/framework-api.txt) and refuses to sign a
 reference that is not documented there. See
 [`tools/apk/README.md`](tools/apk/README.md) for the four jars/tools it needs and the exact
-commands. The app has no resources, so the manifest is the only binary XML in the APK — and the
-launcher shows the default Android icon.
+commands. The app has no resources of its own, so `resources.arsc` is an empty table, but it is
+present and the binary manifest is aapt2's — built and signed by the same tools Android Studio
+uses, not by this repository's own encoder. See the
+[1.2.3 postmortem](tools/apk/README.md#why-122-would-not-install). The launcher shows the default
+Android icon.
 
 ---
 
@@ -126,7 +130,7 @@ Everything here was measured on this machine, not estimated:
 | Calibration render, 540 × 1200 | byte-identical to the Java build before the refactor |
 | ChirpDrop round trip | payload exact clean and at ±4000 noise; all 112 single-bit repairs recover |
 | Java vs Python modulator | same length, max 1 LSB per sample; each decodes the other's audio |
-| APK signature | `v1 ✓ v2 ✓ v3 ✓` verified by apksig |
+| APK signature | `v1 ✓ v2 ✓ v3 ✓` verified by `apksigner verify` |
 | APK manifest | `aapt2 dump badging` reads package, version, SDKs, permission, launchable activity |
 | dex contents | 19 classes, all `brainstorm.*`; zero `android.*` framework stubs packaged |
 | framework calls | 43 `android/…` members, each checked against the platform API and listed in `framework-api.txt` |
@@ -164,7 +168,7 @@ For the package itself, the checks that catch real breakage are:
 |---|---|
 | installable container | `unzip -t`, entry list, no framework stubs packaged |
 | binary manifest | `aapt2 dump badging` + `aapt2 dump xmltree` read back package, version, SDKs, permission, activity |
-| signatures | apksig verifies v1 + v2 + v3 |
+| signatures | `apksigner verify` confirms v1 + v2 + v3 |
 | framework calls | every `android/…` member in the dex is listed in `tools/apk/framework-api.txt` |
 | what the buttons do | the JVM smoke test above, on the same `Renderer` the activity calls |
 

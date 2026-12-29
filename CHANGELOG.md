@@ -3,6 +3,40 @@
 All notable changes to this repository. Versions follow semver; the APK's `versionName` matches the
 release tag, and `versionCode` increments by one per shipped build.
 
+## 1.2.3 — 2026-12-29
+
+**1.2.2 could not be installed.** Android answered "There was a problem parsing the package" for
+the download, on every device, and it was right: the APK's binary manifest was written by this
+repository's own encoder and disagreed with what a manifest is.
+
+### Fixed
+- **Install failure (root cause).** `tools/apk/axml.py` wrote `ns = 0xFFFFFFFF` for every
+  `android:` attribute, so each one claimed to belong to *no* namespace; it also wrote `idIndex = 1`
+  on every element, claiming an `android:id` that did not exist, and the package shipped with **no
+  `resources.arsc` at all**. `aapt2` and `apktool` both decoded the file, which is why the release
+  looked verified, but a phone's `PackageParser` resolves attributes by namespace and rejected it.
+  The manifest and the resource table are now produced by `aapt2 link`, and the signature by
+  `apksigner` (v1 + v2 + v3) — the same tools a normal Android build uses.
+- **`axml.py` itself fixed** for the two encoder bugs (attributes now carry the namespace URI
+  string index, `idIndex` is 0 unless the element really has an `android:id`), although it is no
+  longer on the build path.
+- **The signing key is committed** (`tools/apk/tiltsecret.keystore`) instead of being regenerated
+  into `build/` per machine, so the next release installs as an upgrade instead of clashing with
+  the previous signature.
+
+### Added
+- **`tools/apk/package_apk.py`** — link, align, sign, verify. `build_apk.py` calls it; it takes
+  `aapt2` and `apksigner` from `AAPT2` / `APKSIGNER` and a framework table from
+  `AAPT2_FRAMEWORK`.
+- **`build_apk.py --reuse-dex PATH`** — package and sign an existing `classes.dex` without a
+  compiler, so the APK path can be exercised on a machine with no ECJ/D8.
+- **Postmortem** in [`tools/apk/README.md`](tools/apk/README.md#why-122-would-not-install), with
+  the exact byte-level diff against aapt2's output.
+- The landing page now prints the APK's size and sha256 read from the file itself, so the copy can
+  no longer drift from the artifact.
+
+`versionCode` 4. Same app code as 1.2.2 — the dex is byte-identical — new packaging.
+
 ## 1.2.2 — 2026-12-29
 
 A second pass over the 1.2.1 app, reading it the way a crash would read it. Everything below was a

@@ -1,24 +1,30 @@
 # Building the TiltSecret APK without Android Studio
 
 The APK in `dist/` is built by `build_apk.py`, from this repository only. No Gradle, no Android
-SDK, no `android.jar`. You need four things on the machine:
+SDK, no `android.jar`. You need these tools on the machine:
 
 | what | why | environment variable |
 |---|---|---|
 | a Java runtime (JRE 8+) | runs the compiler, dexer and signer | `JAVA` (defaults to `java` on `PATH`) |
 | the Eclipse batch compiler jar | compiles `.java` → `.class` (`ecj`) | `ECJ` |
 | the R8/D8 jar | converts `.class` → `classes.dex` | `D8` |
-| the `apksig` jar | v1 + v2 + v3 signing and verification | `APKSIG` |
-| optional: `aapt2` | a second opinion on the built APK | `AAPT2` |
+| `aapt2` | binary `AndroidManifest.xml` **and** `resources.arsc` — required | `AAPT2` |
+| `apksigner.jar` | v1 + v2 + v3 signing and verification — required | `APKSIGNER` |
 
 ```bash
 export JAVA=/usr/bin/java
 export ECJ=/opt/tools/ecj.jar                      # org.eclipse.jdt.core.compiler.batch
 export D8=/opt/tools/r8.jar                        # com.android.tools.r8.D8
-export APKSIG=/opt/tools/apkbuilder-cli.jar        # contains com.android.apksig
-export AAPT2=/opt/tools/aapt2                      # optional
-python3 tools/apk/build_apk.py --out dist/tiltsecret-1.2.2.apk
+export AAPT2=/opt/tools/aapt2                      # e.g. apktool's prebuilt/linux/aapt2_64
+export APKSIGNER=/opt/tools/apksigner.jar          # google's, or uber-apk-signer's
+export AAPT2_FRAMEWORK=/opt/tools/framework-1.apk  # an android.jar or apktool's framework apk
+python3 tools/apk/build_apk.py --out dist/tiltsecret-1.2.3.apk
 ```
+
+`aapt2 link` needs one framework resource table to resolve `android:` attributes; point
+`AAPT2_FRAMEWORK` at any `android.jar`, or at apktool's `~/.local/share/apktool/framework/1.apk`
+(the default). When the Java sources have not changed, `--reuse-dex build/apk/dex/classes.dex`
+packages and signs an existing dex without a compiler.
 
 The build prints every command it runs, so a failing step is never a mystery.
 
@@ -35,12 +41,18 @@ The build prints every command it runs, so a failing step is never a mystery.
    `android/…` method and field the code actually calls or reads. Each one must appear in
    `framework-api.txt`, together with the API level it first shipped in. Anything undocumented
    fails the build *before* signing, and a class that is not `brainstorm.*` fails it too.
-5. **encodes the manifest** to binary AXML.
-6. **zips** `AndroidManifest.xml` + `classes.dex`.
-7. **signs** with `apksig`, creating a PKCS12 keystore on first run
-   (`alias tiltsecret`, password `tiltsecret`, RSA-2048, 10 000 days).
-8. **verifies** the result: the manifest is decoded back and compared, the signature is verified
-   for all three schemes, the entry list is checked, and `aapt2 dump badging` is run when available.
+5. **links the manifest** with `aapt2 link`, which produces the binary `AndroidManifest.xml` *and*
+   `resources.arsc`.
+6. **zips and aligns** `AndroidManifest.xml` + `resources.arsc` + `classes.dex`, padding the stored
+   entries the way `zipalign` does.
+7. **signs** with `apksigner` (v1 + v2 + v3) using `tools/apk/tiltsecret.keystore`
+   (`alias tiltsecret`, password `tiltsecret`, RSA-2048, 10 000 days). The keystore is committed so
+   every release keeps the same signing identity and upgrades install over the previous build.
+8. **verifies** the result: `apksigner verify --verbose --print-certs` must confirm all three
+   schemes, `aapt2 dump badging` must read back the package, and the entry list is checked.
+
+Steps 5–8 live in `package_apk.py`; `axml.py` is kept only as a documented fallback and is no
+longer on the build path.
 
 ## Why `framework-api.txt` exists
 
@@ -94,24 +106,52 @@ it, rather than keeping a second copy in Python that drifted within one release.
 
 ## Checking what actually went into the dex
 
-`aapt2 dump badging dist/tiltsecret-1.2.2.apk` shows the package name, version, SDK range,
+`aapt2 dump badging dist/tiltsecret-1.2.3.apk` shows the package name, version, SDK range,
 permissions and launchable activity straight from the binary manifest:
 
 ```
-package: name='brainstorm.tiltsecret' versionCode='3' versionName='1.2.2'
+package: name='brainstorm.tiltsecret' versionCode='4' versionName='1.2.3'
 sdkVersion:'21'
 targetSdkVersion:'33'
 uses-permission: name='android.permission.SET_WALLPAPER'
 launchable-activity: name='brainstorm.tiltsecret.MainActivity'
 ```
 
-and the signature check:
+and the signature check, which `build_apk.py` runs itself:
 
 ```
-$ python3 tools/apk/build_apk.py ... ; # ends with
-verified          : true
-v1 (JAR) scheme   : true
-v2 scheme         : true
-v3 scheme         : true
-signer[0]          : CN=TiltSecret, OU=Brainstorm, O=Brainstorm Labs, L=Delhi, C=IN
+$ java -jar apksigner.jar verify --verbose --print-certs dist/tiltsecret-1.2.3.apk
+Verifies
+Verified using v1 scheme (JAR signing): true
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Signer #1 certificate DN: CN=TiltSecret, OU=Brainstorm, O=Brainstorm Labs, L=Delhi, C=IN
+Signer #1 certificate SHA-256 digest: befc5da82038aaf0da1255ce5e03ffa6e24f02d2a9cbc9299acfeec24cb6c44e
+```
+
+## Why 1.2.2 would not install
+
+1.2.2 shipped an APK built by `axml.py`, this repository's own binary-XML writer. It was wrong in
+three ways, and *every local check passed anyway*:
+
+| field | aapt2 (correct) | `axml.py` in 1.2.2 |
+|---|---|---|
+| namespace of every `android:` attribute | index of the `http://schemas.android.com/apk/res/android` string | `0xFFFFFFFF` — the attribute claimed to be in **no** namespace |
+| `idIndex` in each start element | `0` (no `android:id`) | `1`, pointing at an attribute that is not an id |
+| resource table | `resources.arsc` present | **absent** |
+
+`aapt2 dump badging` and `apktool d` both decoded the manifest happily, which is why the release
+looked verified — aapt2 resolves attributes through the *resource map*, so it never notices the
+namespace field. A phone's installer is stricter: `PackageParser` resolves several attributes by
+namespace (`AttributeSet.getAttributeValue(ns, name)`), and it expects the package to look like a
+package. The result was *"There was a problem parsing the package"* on every device.
+
+The lesson is in the build now: the manifest and the resource table come from `aapt2`, the signature
+comes from `apksigner`, and no artifact is published on the strength of this repository's own
+decoder. If you change the manifest and want a second opinion, ask the tools that a real build uses:
+
+```bash
+aapt2 dump xmltree --file AndroidManifest.xml dist/tiltsecret-1.2.3.apk   # per-attribute namespaces
+apktool d -f -o /tmp/dec dist/tiltsecret-1.2.3.apk                        # AOSP-derived parser
+apksigner.jar verify --verbose dist/tiltsecret-1.2.3.apk                  # android's own verifier
 ```

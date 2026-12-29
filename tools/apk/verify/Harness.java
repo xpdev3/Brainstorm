@@ -22,6 +22,25 @@ public final class Harness {
                       .append(c).append('\n');
                 }
         }
+        // The delegating 8-argument constructor: 1.3.0 shipped it broken, and nothing above
+        // exercised it, so the check has to build every theme through it as well.
+        for (String n : order) {
+            Theme t = Theme.byName(n);
+            Theme d = new Theme(n, t.ink, t.band, t.backgroundA, t.backgroundB,
+                                t.stripeWidth, t.bandRadius, t.bandWidth);
+            sb.append("delegate|").append(n).append('|').append(d.ink).append(',').append(d.band)
+              .append(',').append(d.backgroundA).append(',').append(d.backgroundB).append(',')
+              .append(d.stripeWidth).append(',').append(d.bandRadius).append(',')
+              .append(d.bandWidth).append(',').append(d.comb).append(',').append(d.softBand)
+              .append(",samples=").append(d.sample(true, 0, 0, 0, false))
+              .append(',').append(d.sample(false, 4, 7, 9, false))
+              .append(',').append(d.sample(false, 150, 3, 17, false))
+              .append('\n');
+        }
+        String[] listed = Theme.names();
+        java.util.Arrays.sort(listed);
+        sb.append("names|").append(listed.length).append('|')
+          .append(String.join(",", listed)).append('\n');
         System.out.print(sb);
         System.out.flush();
         if (a.length > 0) { }

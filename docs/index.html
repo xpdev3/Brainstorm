@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script>document.documentElement.classList.add("js");</script>
 <title>TiltSecret — an anamorphic lock screen</title>
 <meta name="description" content="Type a secret, get a wallpaper. Flat on the desk it is stripes; look along the glass from the charging port and the message stands up.">
 <style>
@@ -81,6 +82,11 @@
   .chips button[aria-pressed="true"] { color:#fff; border-color:var(--accent); }
   .readout { color:var(--muted); font:12.5px/1.6 var(--mono); margin:0; }
   .readout b { color:var(--text); font-weight:600; }
+  .loopfallback { margin:0; }
+  .loopfallback figcaption { color:var(--muted); font:12.5px/1.6 var(--mono); margin-top:10px; }
+  .loopfallback img { max-width:520px; }
+  /* the GIF is the fallback: if the inline script runs, the live canvas takes over */
+  html.js .loopfallback { display:none; }
 
   footer { border-top:1px solid var(--line); padding:40px 0 70px; color:var(--muted); font-size:14px; }
   footer a { color:var(--text); text-decoration:none; border-bottom:1px solid var(--line); }
@@ -114,6 +120,42 @@
   <figure><img class="shot" src="hero.jpg" alt="The wallpaper, the same file seen from the viewing position, and the Android app"></figure>
 </div>
 
+<section id="illusion"><div class="wrap">
+  <h2>Watch the message stand up</h2>
+  <p class="sub">Left: the file that goes on the glass — stripes, contour bands, and a shape that
+  only makes sense from one place. Right: the same wallpaper seen from your eye. It moves because
+  the projection moves: the page runs the engine's own raycast in JavaScript, with the exported
+  ink mask and distance field as input. Drag across the frame to put your eye where you like, pause
+  it, or leave it running. On the phone this is a still image — a lock screen cannot animate — so
+  this is the one place the illusion is allowed to move.</p>
+
+  <div class="stage">
+    <div class="glass">
+      <canvas id="glass" width="180" height="400" aria-label="The wallpaper as printed on the glass"></canvas>
+      <p class="cap">on the glass<br>1080 × 2400</p>
+    </div>
+    <div class="view">
+      <canvas id="view" width="720" height="464" aria-label="The wallpaper seen from the reader's eye position"></canvas>
+      <div class="chips" id="themes"></div>
+      <div class="chips"><button type="button" id="playpause" aria-pressed="false">pause</button>
+        <button type="button" id="reseteye">back to the readable eye</button></div>
+      <p class="readout" id="readout">eye <b>120 mm</b> behind the port, <b>35 mm</b> above the desk</p>
+    </div>
+  </div>
+
+  <figure class="loopfallback" style="margin-top:26px">
+    <img class="shot" src="illusion-loop.gif?v=4" alt="The eye drift: the message resolving out of stripes and dissolving again">
+    <figcaption>The same twelve seconds, rendered to a GIF by <code style="font-family:var(--mono)">tools/preview/make_loop_gif.py</code> — shown when the canvas above cannot run.</figcaption>
+  </figure>
+
+  <p class="sub" style="margin:40px 0 0">Two things the model says, and the build check measures.
+  <strong>At the design eye the frame is pixel-identical to the engine's canvas</strong> — the
+  JavaScript render and the Java render differ by zero, channel by channel, over 162 000 pixels.
+  And the illusion is <em>fragile by design</em>: raise the eye to twice the height and the frame
+  is a uniform zoom of the same phone, but the letters are stretched ×2.0 vertically, so they stop
+  being letters. That is why the app prints the viewing position on the export screen.</p>
+</div></section>
+
 <section><div class="wrap">
   <h2>The trick is one matrix</h2>
   <p class="sub">Every wallpaper pixel is an inverse raycast. For a given pixel, a ray leaves the
@@ -133,37 +175,7 @@
   </div>
 </div></section>
 
-<section id="illusion"><div class="wrap">
-  <h2>Watch the message stand up</h2>
-  <p class="sub">Left: the file that goes on the glass — stripes, contour bands, and a shape that
-  only makes sense from one place. Right: the same wallpaper seen from your eye. It moves because
-  the projection moves: the page runs the engine's own raycast in JavaScript, with the exported
-  ink mask and distance field as input. Drag across the frame to put your eye where you like, or
-  leave it running.</p>
 
-  <div class="stage">
-    <div class="glass">
-      <canvas id="glass" width="180" height="400" aria-label="The wallpaper as printed on the glass"></canvas>
-      <p class="cap">on the glass<br>1080 × 2400</p>
-    </div>
-    <div class="view">
-      <canvas id="view" width="720" height="464" aria-label="The wallpaper seen from the reader's eye position"></canvas>
-      <div class="chips" id="themes"></div>
-      <p class="readout" id="readout">eye <b>120 mm</b> behind the port, <b>35 mm</b> above the desk</p>
-    </div>
-  </div>
-
-  <noscript><figure style="margin-top:24px">
-    <img class="shot" src="reveal.jpg" alt="Simulated view from the eye position">
-  </figure></noscript>
-
-  <p class="sub" style="margin:40px 0 0">Two things the model says, and the build check measures.
-  <strong>At the design eye the frame is pixel-identical to the engine's canvas</strong> — the
-  JavaScript render and the Java render differ by zero, channel by channel, over 162 000 pixels.
-  And the illusion is <em>fragile by design</em>: raise the eye to twice the height and the frame
-  is a uniform zoom of the same phone, but the letters are stretched ×2.0 vertically, so they stop
-  being letters. That is why the app prints the viewing position on the export screen.</p>
-</div></section>
 
 <section><div class="wrap split">
   <div>
@@ -216,8 +228,8 @@ java  -cp out ChirpDrop encode "SEC-KEY:77A9-F012" out.wav
 python3 tools/apk/build_apk.py --out dist/tiltsecret-1.2.3.apk</pre>
 </div></section>
 
-<script src="illusion-meta.js"></script>
-<script src="illusion.js"></script>
+<script src="illusion-meta.js?v=4"></script>
+<script src="illusion.js?v=4"></script>
 <script>
 (function () {
   var view = document.getElementById("view");
@@ -226,13 +238,34 @@ python3 tools/apk/build_apk.py --out dist/tiltsecret-1.2.3.apk</pre>
   if (!view || !glass || !window.TiltIllusion || !window.TiltIllusionMeta) { return; }
   var THEMES = window.TiltIllusion.THEME_ORDER;
   var chips = document.getElementById("themes");
-  var controller = window.TiltIllusion.mount(glass, view, "illusion-billboard.png", {
+  var controller = window.TiltIllusion.mount(glass, view, "illusion-billboard.png?v=4", {
     meta: window.TiltIllusionMeta,
     onChange: function (eye) {
       readout.innerHTML = "eye <b>" + Math.round(eye.dist) + " mm</b> behind the port, <b>"
         + Math.round(eye.height) + " mm</b> above the desk";
     }
   });
+  var pauseButton = document.getElementById("playpause");
+  var paused = false;
+  if (pauseButton) {
+    pauseButton.addEventListener("click", function () {
+      paused = !paused;
+      controller.setPaused(paused);
+      pauseButton.textContent = paused ? "play" : "pause";
+      pauseButton.setAttribute("aria-pressed", paused ? "true" : "false");
+    });
+  }
+  var resetButton = document.getElementById("reseteye");
+  if (resetButton) {
+    resetButton.addEventListener("click", function () {
+      controller.setAnimated(false);
+      paused = true;
+      if (pauseButton) {
+        pauseButton.textContent = "play";
+        pauseButton.setAttribute("aria-pressed", "true");
+      }
+    });
+  }
   THEMES.forEach(function (name, index) {
     var button = document.createElement("button");
     button.type = "button";

@@ -41,7 +41,9 @@ public final class TiltSecret {
 
     public static void main(String[] args) throws Exception {
         Map<String, String> opt = parse(args);
-        if (opt.containsKey("help") || opt.containsKey("h")) {
+        // "-h" is help, but "--h <mm>" is the eye height: only treat *h* as help when it carries no
+        // value, otherwise the flag documented as the eye height could never be used.
+        if (opt.containsKey("help") || "true".equals(opt.get("h"))) {
             usage();
             return;
         }
@@ -246,6 +248,7 @@ public final class TiltSecret {
         System.out.println("  --wpx, --hpx     wallpaper size in pixels (default " + DEFAULT_WPX + " x " + DEFAULT_HPX + ")");
         System.out.println("  --wmm, --hmm     physical screen size in millimetres (default 70 x 155)");
         System.out.println("  --d, --h         eye distance behind the port / height above the desk (120 / 35)");
+        System.out.println("  -h               this help (note: --h takes a value and is the eye height)");
         System.out.println("  --cw, --ch       virtual canvas size in px (default 900 x ideal)");
         System.out.println("  --scale          glyph scale factor (default: auto)");
         System.out.println("  --margin         horizontal canvas margin in px (default: auto)");

@@ -32,6 +32,13 @@ def main():
     DOCS.mkdir(exist_ok=True)
     for name in ("hero.jpg", "app.jpg", "reveal.jpg"):
         shutil.copyfile(MEDIA / name, DOCS / name)
+    # the live illusion: the renderer and the hidden billboard it samples
+    for name in ("illusion.js", "illusion-billboard.png", "illusion-meta.js"):
+        source = ROOT / "site" / name if (ROOT / "site" / name).exists() else DOCS / name
+        if not source.exists():
+            raise SystemExit("missing %s — run tools/preview/make_illusion_assets.py" % name)
+        if source.resolve() != (DOCS / name).resolve():
+            shutil.copyfile(source, DOCS / name)
     source = ROOT / APK_FILE
     if not source.exists():
         source = ROOT / "dist" / APK_FILE
@@ -115,6 +122,22 @@ def main():
          overflow:auto; font:13.5px/1.65 var(--mono); color:#c9d6ea; }}
   pre .c {{ color:#5d6779; }}
 
+  .stage {{ display:grid; gap:22px; grid-template-columns:180px 1fr; align-items:stretch; }}
+  @media (max-width:760px) {{ .stage {{ grid-template-columns:1fr; }} }}
+  .glass {{ display:flex; flex-direction:column; gap:10px; }}
+  .glass canvas {{ width:100%; border:1px solid var(--line); border-radius:14px; display:block;
+                   background:#0b0f16; }}
+  .glass .cap, .viewcap {{ color:var(--muted); font:12.5px/1.5 var(--mono); }}
+  .view {{ display:flex; flex-direction:column; gap:12px; }}
+  .view canvas {{ width:100%; border:1px solid var(--line); border-radius:16px; display:block;
+                  background:#07080a; aspect-ratio:1.55; touch-action:none; cursor:crosshair; }}
+  .chips {{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }}
+  .chips button {{ background:var(--panel); color:var(--muted); border:1px solid var(--line);
+                   border-radius:999px; padding:7px 14px; font:13px/1 var(--mono); cursor:pointer; }}
+  .chips button[aria-pressed="true"] {{ color:#fff; border-color:var(--accent); }}
+  .readout {{ color:var(--muted); font:12.5px/1.6 var(--mono); margin:0; }}
+  .readout b {{ color:var(--text); font-weight:600; }}
+
   footer {{ border-top:1px solid var(--line); padding:40px 0 70px; color:var(--muted); font-size:14px; }}
   footer a {{ color:var(--text); text-decoration:none; border-bottom:1px solid var(--line); }}
   a.inline {{ color:var(--text); }}
@@ -166,17 +189,36 @@ def main():
   </div>
 </div></section>
 
-<section><div class="wrap split">
-  <figure><img class="shot" src="{reveal}" alt="Simulated view from the eye position"></figure>
-  <div>
-    <h2>What your eye actually gets</h2>
-    <p class="sub">This is not a mock-up: it is the shipped wallpaper sampled by rays from the
-    documented viewing position — 120 mm behind the port, 35 mm above the desk — so it reproduces
-    exactly what a camera there would record. The glass foreshortens into a trapezoid and the
-    message snaps upright.</p>
-    <p class="sub" style="margin:0">Tilt 16.3° at the port, 7.3° at the top; the billboard stands
-    45.2 mm tall in virtual space.</p>
+<section id="illusion"><div class="wrap">
+  <h2>Watch the message stand up</h2>
+  <p class="sub">Left: the file that goes on the glass — stripes, contour bands, and a shape that
+  only makes sense from one place. Right: the same wallpaper seen from your eye. It moves because
+  the projection moves: the page runs the engine's own raycast in JavaScript, with the exported
+  ink mask and distance field as input. Drag across the frame to put your eye where you like, or
+  leave it running.</p>
+
+  <div class="stage">
+    <div class="glass">
+      <canvas id="glass" width="180" height="400" aria-label="The wallpaper as printed on the glass"></canvas>
+      <p class="cap">on the glass<br>1080 × 2400</p>
+    </div>
+    <div class="view">
+      <canvas id="view" width="720" height="464" aria-label="The wallpaper seen from the reader's eye position"></canvas>
+      <div class="chips" id="themes"></div>
+      <p class="readout" id="readout">eye <b>120 mm</b> behind the port, <b>35 mm</b> above the desk</p>
+    </div>
   </div>
+
+  <noscript><figure style="margin-top:24px">
+    <img class="shot" src="{reveal}" alt="Simulated view from the eye position">
+  </figure></noscript>
+
+  <p class="sub" style="margin:40px 0 0">Two things the model says, and the build check measures.
+  <strong>At the design eye the frame is pixel-identical to the engine's canvas</strong> — the
+  JavaScript render and the Java render differ by zero, channel by channel, over 162 000 pixels.
+  And the illusion is <em>fragile by design</em>: raise the eye to twice the height and the frame
+  is a uniform zoom of the same phone, but the letters are stretched ×2.0 vertically, so they stop
+  being letters. That is why the app prints the viewing position on the export screen.</p>
 </div></section>
 
 <section><div class="wrap split">
@@ -209,6 +251,8 @@ def main():
     <tr><td>APK the installer accepts</td><td>manifest and <code>resources.arsc</code> built by <code>aapt2</code>, packaged and aligned, signed by <code>apksigner</code> — the hand-written encoder whose output Android refused in 1.2.2 is no longer on the path</td></tr>
     <tr><td>Binary manifest</td><td><code>aapt2 dump badging</code> reads back name, version, sdk, permission, activity</td></tr>
     <tr><td>Framework API audit</td><td>59 <code>android/…</code> members in the dex, each checked against the platform API before signing</td></tr>
+    <tr><td>Live illusion vs the engine</td><td><code>0</code> channel difference over 162 000 pixels (<code>tools/preview/check_illusion_js.py</code>)</td></tr>
+    <tr><td>The illusion at the wrong eye</td><td>letters stretched <code>x1.00</code> at the design eye, <code>x2.00</code> at twice the eye height — measured, not asserted</td></tr>
     <tr><td>Render smoke test</td><td>42 checks: 5 themes at 1080 × 2400, saved <code>.bmp</code> == previewed pixels, streamed export byte-identical, 7 glass-size cases, 13 awkward messages, 6 screen sizes</td></tr>
   </table>
 </div></section>
@@ -227,6 +271,40 @@ java  -cp out ChirpDrop encode "SEC-KEY:77A9-F012" out.wav
 <span class="c"># the APK (needs ECJ, D8, aapt2 and apksigner — see tools/apk/README.md)</span>
 python3 tools/apk/build_apk.py --out dist/tiltsecret-1.2.3.apk</pre>
 </div></section>
+
+<script src="illusion-meta.js"></script>
+<script src="illusion.js"></script>
+<script>
+(function () {{
+  var view = document.getElementById("view");
+  var glass = document.getElementById("glass");
+  var readout = document.getElementById("readout");
+  if (!view || !glass || !window.TiltIllusion || !window.TiltIllusionMeta) {{ return; }}
+  var THEMES = window.TiltIllusion.THEME_ORDER;
+  var chips = document.getElementById("themes");
+  var controller = window.TiltIllusion.mount(glass, view, "illusion-billboard.png", {{
+    meta: window.TiltIllusionMeta,
+    onChange: function (eye) {{
+      readout.innerHTML = "eye <b>" + Math.round(eye.dist) + " mm</b> behind the port, <b>"
+        + Math.round(eye.height) + " mm</b> above the desk";
+    }}
+  }});
+  THEMES.forEach(function (name, index) {{
+    var button = document.createElement("button");
+    button.type = "button";
+    button.textContent = name;
+    button.setAttribute("aria-pressed", index === 0 ? "true" : "false");
+    button.addEventListener("click", function () {{
+      Array.prototype.forEach.call(chips.children, function (other) {{
+        other.setAttribute("aria-pressed", "false");
+      }});
+      button.setAttribute("aria-pressed", "true");
+      controller.setTheme(name);
+    }});
+    chips.appendChild(button);
+  }});
+}}());
+</script>
 
 <footer><div class="wrap">
   <p>Source: <a href="{REPO_URL}">github.com/xpdev3/Brainstorm</a> ·

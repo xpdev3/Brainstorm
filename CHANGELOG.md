@@ -3,6 +3,35 @@
 All notable changes to this repository. Versions follow semver; the APK's `versionName` matches the
 release tag, and `versionCode` increments by one per shipped build.
 
+## Unreleased — 365 Placement Tracker
+
+A study tracker for the year between 5th-semester exams and placement season: 52 weeks, a daily
+mission, a DSA log with a 500-problem goal, a streak and a countdown. Deliberately not Java — it is a
+phone app, so it is a PWA that installs to the home screen and runs offline.
+
+### Added
+- **`projects/placement365/`** — `index.html` (markup, CSS and JS in one file), `manifest.webmanifest`,
+  `sw.js` (network-first page, cache-first assets, so it opens in aeroplane mode), four generated
+  icons, and `make_icons.py`, which draws those icons with a 5×7 font and a zlib PNG writer.
+- **The whole 52-week roadmap in code** — phase, title and three deliverables per week, edited in one
+  array. Week and day are recomputed from the start date on every render.
+- **Home**: streak, week progress, four daily tasks (the DSA one ticks itself at two problems),
+  this week's focus with *Mark Week Complete*, DSA card with Easy/Medium/Hard +1, a −1 undo, three
+  progress bars and per-difficulty totals, and the 365/internship countdown.
+- **Roadmap / DSA / Settings** tabs: all 52 weeks expandable, history by date with 14-day bars, and
+  start date, storage use, JSON export/import and resets.
+- **`test_app.js`** — 69 checks that run the real page in jsdom and read `localStorage` back. It
+  found one real bug on the first run: the tab bar highlighted the tab but never switched the visible
+  view, so every screen stayed hidden behind Home.
+
+### Notes
+- **No backend, on purpose.** One `localStorage` key (`placement365.v1`) holds settings, per-day
+  tasks, per-day DSA counts and week completions. Export/Import is the backup path.
+- **Published at `/placement365/`** by `site/build_site.py`, because a service worker needs a real
+  `https://` origin to install — that is what makes *Add to Home Screen* work from the link.
+- **Not screenshotted.** Behaviour is tested; pixels were not, because this sandbox has no browser
+  with the libraries Chromium needs. The live page is the judge of the design.
+
 ## Unreleased — Prism, the widget base
 
 A new project, started: an interactive, customisable phone widget. Base only — behaviour, data and

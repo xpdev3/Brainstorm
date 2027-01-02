@@ -7,7 +7,8 @@ that ships resources needs:
     1. aapt2 compile + link       -> binary manifest, resources.arsc, res/, and R.java
     2. ECJ                        -> the engine (projects/prism/src) and the app
     3. D8                         -> classes.dex
-    4. audit                      -> every framework member the dex touches, against an allowlist
+    4. audit                      -> every framework member the dex touches, against an allowlist,
+                                    and every component the manifest names, against the dex
     5. package + sign             -> aapt2's output + classes.dex, aligned, v2 + v3 signed
     6. verify                     -> apksigner, aapt2 dump, and the dex verifier
 
@@ -52,8 +53,8 @@ APP_ID = "brainstorm.prism"
 KEYSTORE = ROOT / "tools" / "apk" / "prism.p12"
 KEY_ALIAS = "prism"
 KEY_PASS = "prism"
-VERSION = "1.0.0"
-VERSION_CODE = 1
+VERSION = "1.0.1"
+VERSION_CODE = 2
 MIN_API = 26
 TARGET_API = 34
 
@@ -284,6 +285,10 @@ def main():
         audit(dex, args.write_framework, framework)
         if args.write_framework:
             return
+
+        print("\n      manifest <-> dex")
+        run([sys.executable, str(Path(__file__).resolve().parent / "manifest_check.py"),
+             "--manifest", str(MANIFEST), "--dex", str(dex)])
 
     # ---- 5-6. package, align, sign, verify -------------------------------------
     print("\n[5/6] package + align + sign")

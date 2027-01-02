@@ -85,6 +85,38 @@ class Dex:
         for index in range(self.class_defs_size):
             yield self.type(self._u4(self.class_defs_off + 32 * index))
 
+    def type_index(self, descriptor):
+        """Index of a type descriptor in the dex's type table, or None."""
+        if not hasattr(self, "_type_index_by_name"):
+            self._type_index_by_name = {self.type(i): i for i in range(self.type_ids_size)}
+        return self._type_index_by_name.get(descriptor)
+
+    def class_def(self, descriptor):
+        """File offset of a class_def_item for a class this dex defines, or None."""
+        index = self.type_index(descriptor)
+        if index is None:
+            return None
+        for i in range(self.class_defs_size):
+            offset = self.class_defs_off + 32 * i
+            if self._u4(offset) == index:
+                return offset
+        return None
+
+    def superclass(self, descriptor):
+        """Descriptor of a class's superclass, or None at java/lang/Object.
+
+        The manifest check needs this: a component that exists but does not extend
+        BroadcastReceiver or Activity would inflate and then fail, which is the same user-visible
+        crash as a missing class.
+        """
+        offset = self.class_def(descriptor)
+        if offset is None:
+            return None
+        index = self._u4(offset + 8)          # class_def_item.superclass_idx
+        if index == 0xFFFFFFFF:               # NO_INDEX: java/lang/Object
+            return None
+        return self.type(index)
+
     def framework_members(self):
         """Every android/… method and field, as 'Class;->name(desc)' lines."""
         lines = set()
@@ -124,12 +156,19 @@ def main():
     parser.add_argument('--classes', action='store_true', help='print defined classes')
     parser.add_argument('--framework', action='store_true', help='print android/… members')
     parser.add_argument('--annotate', action='store_true', help='add the API note for each member')
+    parser.add_argument('--super', metavar='CLASS',
+                        help='print the superclass chain of a class descriptor, e.g. Lbrainstorm/prism/Renderer;')
     args = parser.parse_args()
 
     dex = Dex(args.dex)
     notes = load_notes() if args.annotate else {}
     if args.classes:
         print('\n'.join(sorted(dex.classes())))
+    if args.super:
+        current = args.super
+        while current:
+            print(current)
+            current = dex.superclass(current)
     if args.framework:
         for line in dex.framework_members():
             if args.annotate:

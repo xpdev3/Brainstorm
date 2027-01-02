@@ -178,6 +178,11 @@ def main():
     if stale:
         print("  (listed but no longer referenced: %d)" % len(stale))
 
+    # the same disagreement is possible in the manifest: a component named there that the dex does
+    # not define installs fine and then crashes on launch (Prism 1.0.0 shipped exactly that)
+    run([sys.executable, str(Path(__file__).resolve().parent / "manifest_check.py"),
+         "--manifest", str(MANIFEST), "--dex", str(dex)])
+
     # ---- 5. manifest --------------------------------------------------------
     # ---- 5-8. manifest, package, align, sign, verify ------------------------
     # aapt2 produces the binary manifest *and* resources.arsc; apksigner produces the

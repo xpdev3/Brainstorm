@@ -8,9 +8,16 @@
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="brainstorm.prism"
-    android:versionCode="1"
-    android:versionName="1.0.0">
+    android:versionCode="2"
+    android:versionName="1.0.1">
 
+    <!--
+      Fully qualified, and not by taste. ".PrismActivity" would resolve against the package attribute
+      below — brainstorm.prism.PrismActivity — while the class is brainstorm.prism.android.PrismActivity,
+      which is exactly the mistake 1.0.0 shipped: the APK installed, then crashed on launch because
+      the launcher could not find the class. tools/apk/manifest_check.py now resolves every name here
+      the way the platform does and fails the build if the dex does not define it.
+    -->
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
 
     <application
@@ -21,7 +28,7 @@
         android:theme="@style/AppTheme">
 
         <activity
-            android:name=".PrismActivity"
+            android:name="brainstorm.prism.android.PrismActivity"
             android:label="@string/app_name"
             android:exported="true"
             android:launchMode="singleTop"
@@ -33,11 +40,14 @@
         </activity>
 
         <receiver
-            android:name=".PrismWidgetProvider"
+            android:name="brainstorm.prism.android.PrismWidgetProvider"
             android:label="@string/widget_label"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <!-- a clock has to survive the user setting it, or flying somewhere -->
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

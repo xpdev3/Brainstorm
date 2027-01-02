@@ -54,8 +54,8 @@ is the compiler and `keytool` is never needed), and `androguard` is installed in
 
 ```bash
 python3 tools/apk/fetch_toolchain.py
-python3 tools/apk/build_prism_apk.py                      # -> dist/prism-1.0.0.apk
-python3 tools/apk/build_prism_apk.py --out projects/prism/android/prism-1.0.0.apk   # the release
+python3 tools/apk/build_prism_apk.py                      # -> dist/prism-1.0.1.apk
+python3 tools/apk/build_prism_apk.py --out projects/prism/android/prism-1.0.1.apk   # the release
 ```
 
 Prism is the one that needed the whole pipeline rather than the dex-only one, because a widget
@@ -68,7 +68,7 @@ packager is called twice:
 | 1 | `aapt2 compile` + `link --link-only` | `.flat` resources, `res/…`, binary manifest, `resources.arsc`, `R.java` |
 | 2 | ECJ against the real `android.jar` | engine (`projects/prism/src`, minus the CLI and the desktop audit) + app |
 | 3 | D8 `--min-api 26 --lib android.jar` | `classes.dex` |
-| 4 | `dexref.py` + `framework-api-prism.txt` | every `android/…` member listed, every referenced class present in `android.jar` |
+| 4 | `dexref.py`, `framework-api-prism.txt`, `manifest_check.py` | every `android/…` member listed, every referenced class present in `android.jar`, and every component the manifest names present in the dex |
 | 5 | `package_apk.py --linked` | aapt2's output + the dex, aligned, signed v2 + v3 |
 | 6 | `apksigner verify`, `aapt2 dump badging`, `verify/verifier.py` | a package the platform accepts |
 
@@ -76,6 +76,16 @@ Because Prism compiles against the *real* `android.jar`, ECJ already proves that
 calls exists; the allowlist (`framework-api-prism.txt`) is therefore a review surface — what changed
 in the dex — and the class check catches the other classic failure, a Java-9+ API resolved from the
 host JDK that Android does not have.
+
+Stage 4 also compares the manifest with the dex, because 1.0.0 shipped a `<activity>` named
+`.PrismActivity` alongside a class in `brainstorm.prism.android` — it installed, then crashed on
+launch, and no other step could see it. `manifest_check.py` resolves every component name the way
+the platform does and fails if the dex does not define it; both builds run it.
+
+```bash
+python3 tools/apk/manifest_check.py --manifest projects/prism/android/AndroidManifest.xml \
+                                    --dex build/apk-prism/dex/classes.dex
+```
 
 Prism signs with its own identity, `tools/apk/prism.p12` (PKCS#12, alias and password `prism`,
 `CN=Prism`). `keytool` is a JDK tool and this toolchain only carries a JRE, so the keystore is made

@@ -121,28 +121,33 @@ SUCCESS: bit-exact round trip, zero data loss.
 
 ## Prism
 
-A customisable home-screen widget: a rounded card, a seven-segment clock, a 5 × 7 label, a progress
-bar and a second page. The engine draws a frame as ARGB pixels with no `android.graphics` and no
-`java.awt`, and audits its own output — corners transparent, interior opaque, WCAG contrast for
-every text colour.
+A customisable home-screen widget, redrawn as a material rather than a gradient rectangle: a tinted
+bloom behind the glass, a capped sheen, a one-pixel light edge on top and a dark one underneath,
+grain at 2%, a shadow short enough to look like contact — then a seven-segment clock, a stroke font
+instead of a bitmap, a gradient ring with the number fitted inside it, and a second page. Still no
+`android.graphics`, no `java.awt`, no font file: a frame is ARGB pixels, drawn 3× and averaged down.
 
-This is the **base**. Behaviour, data and the final look wait for a spec; what exists is the
-drawing engine, the customisation surface (palette, size, corner, padding, stroke weight, label
-scale, four switches) and a generated preview board you can click through.
+Five palettes; every one also renders in the monochrome *accented* mode a tinted home screen forces
+on a widget. The engine audits its own output and exits non-zero if a line breaks — corners
+transparent, interior opaque, WCAG contrast for every text colour, and the top of the card measurably
+brighter than the bottom, because the light is supposed to come from above.
 
-![Four palettes, two sizes, two pages](projects/prism/preview-sheet.png)
+![Five palettes, two sizes, two pages](projects/prism/preview-sheet.png)
 
 ```bash
 java -cp out brainstorm.prism.Prism --preset aurora --time 09:41 --date "MON 29 DEC" --out a.png
-java -cp out brainstorm.prism.Prism --verify     # audit as a build gate, exit 1 on failure
-python3 projects/prism/build_preview.py         # 16 frames -> preview.html
+java -cp out brainstorm.prism.Prism --verify     # 25 audited frames, exit 1 on failure
+java -cp out brainstorm.prism.Prism --describe --preset porcelain --size 320x160
+python3 projects/prism/build_preview.py         # 40 frames -> preview.html
 ```
 
-All 16 audited combinations pass; the first measurement of porcelain and graphite did not (3.2:1 and
-4.4:1 labels) and both palettes were corrected. There is no dexer in this environment, so this is
-engine + preview, not an installable APK — see
-[`projects/prism/README.md`](projects/prism/README.md) for that and for how the engine is compiled
-without a JDK.
+It is published at [tiltsecret.vercel.app/prism/](https://tiltsecret.vercel.app/prism/). The design
+rules it follows come from Apple's Liquid Glass (one light, refraction, and the fact that a tinted
+home screen takes your colour away), Figma's glassmorphism guide (light stroke, soft shadow, contrast
+is the risk) and a set of notes on physical light in UI (1px light top edge, 1px dark bottom edge,
+sheen under 10%, texture at 2%). There is no dexer in this environment, so this is engine + preview,
+not an installable APK — see [`projects/prism/README.md`](projects/prism/README.md) for that and for
+how the engine is compiled without a JDK.
 
 ---
 
@@ -193,8 +198,8 @@ Everything here was measured on this machine, not estimated:
 | dex contents | 19 classes, all `brainstorm.*`; zero `android.*` framework stubs packaged |
 | framework calls | 43 `android/…` members, each checked against the platform API and listed in `framework-api.txt` |
 | render smoke test | 5 themes at 1080 × 2400, `.bmp` == previewed pixels, 13 awkward messages, 6 screen sizes |
-| Prism audit | 16/16 preset × size combinations pass; ink 12.7–15.3:1, labels 5.3–6.3:1, corners transparent, interior 100% solid |
-| Prism preview | `preview.html` 92 KB, 16 embedded frames, zero external URLs, every PNG decodes at the requested size |
+| Prism audit | 25/25 audited frames pass (5 palettes × 4 sizes, plus 5 accented); ink 14.4–17.3:1, labels 5.1–8.9:1, accents 3.6–18.1:1, corners transparent, interior 100% solid, top edge brighter than bottom on every line |
+| Prism preview | `preview.html` 1.7 MB, 40 embedded frames, zero external URLs, every PNG decodes at the requested size, page script answers all four controls |
 | 365 Tracker behaviour | 69 jsdom checks on the real page: date maths, streak edge cases, every Home button, week completion, all four tabs, start-date change, reset |
 | 365 Tracker offline shell | zero external URLs, manifest + maskable icon, service worker parses and precaches the page |
 

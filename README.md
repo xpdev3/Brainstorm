@@ -1,9 +1,8 @@
-# Brainstorm — TiltSecret, ChirpDrop & Prism
+# Brainstorm — TiltSecret, ChirpDrop, Prism & 365 Tracker
 
-Two finished experiments and one that just started, all done with nothing but core Java — no
-frameworks, no dependencies, no image or audio libraries. One draws an anamorphic wallpaper, one
-shouts a secret down a speaker, and one draws a phone widget that does not know yet what it should
-show.
+Three experiments in doing hard things with nothing but core Java, and one that is deliberately not
+Java at all. One draws an anamorphic wallpaper, one shouts a secret down a speaker, one draws a
+phone widget — and then there is a study tracker you can put on your home screen.
 
 **Live:** **[tiltsecret.vercel.app](https://tiltsecret.vercel.app)** ·
 **APK:** **[tiltsecret-1.3.1.apk](tiltsecret-1.3.1.apk)** ·
@@ -147,6 +146,37 @@ without a JDK.
 
 ---
 
+## 365 Placement Tracker
+
+A year of placement prep in one mobile screen: a 52-week roadmap, a daily mission, a DSA log with a
+500-problem goal, a streak, and a countdown to internship season. Built as an offline PWA — one
+`index.html` with all the CSS and JS inside, a manifest and a service worker, no framework, no CDN,
+no backend. Everything lives in `localStorage`.
+
+<img src="projects/placement365/icons/icon-192.png" width="64" height="64" alt="">
+
+**Live:** **[tiltsecret.vercel.app/placement365](https://tiltsecret.vercel.app/placement365/)** —
+open it on a phone and use *Add to Home Screen*; it then opens full screen and works in aeroplane
+mode.
+
+| screen | what it does |
+| --- | --- |
+| Home | date, streak, week progress, four daily tasks, this week's three deliverables, Easy/Medium/Hard +1 with undo, countdown |
+| Roadmap | all 52 weeks, current one highlighted, any week expandable with its deliverables and complete toggle |
+| DSA | total, year and week bars, last 14 days as bars, history by date, week-by-week table |
+| Settings | start date (default 12 January), storage used, export/import JSON, resets |
+
+```bash
+node projects/placement365/test_app.js     # 69 checks against the real page in jsdom
+python3 projects/placement365/make_icons.py  # redraws the icons
+```
+
+The plan itself is a `ROADMAP` array in `index.html` — 52 weeks, each with a phase, a title and
+three deliverables. Week and day are recomputed from the start date on every render, so changing the
+date re-plans the year without touching history.
+
+---
+
 ## Verification
 
 Everything here was measured on this machine, not estimated:
@@ -165,6 +195,8 @@ Everything here was measured on this machine, not estimated:
 | render smoke test | 5 themes at 1080 × 2400, `.bmp` == previewed pixels, 13 awkward messages, 6 screen sizes |
 | Prism audit | 16/16 preset × size combinations pass; ink 12.7–15.3:1, labels 5.3–6.3:1, corners transparent, interior 100% solid |
 | Prism preview | `preview.html` 92 KB, 16 embedded frames, zero external URLs, every PNG decodes at the requested size |
+| 365 Tracker behaviour | 69 jsdom checks on the real page: date maths, streak edge cases, every Home button, week completion, all four tabs, start-date change, reset |
+| 365 Tracker offline shell | zero external URLs, manifest + maskable icon, service worker parses and precaches the page |
 
 ---
 
@@ -214,6 +246,9 @@ projects/tiltsecret/sql/device_vault.sql     device_profiles + tilt_vault schema
 projects/chirpdrop/src/ChirpDrop.java        the acoustic modem, one file
 projects/prism/src/brainstorm/prism/         the widget engine (6 classes, no dependencies)
 projects/prism/preview.html                  generated interactive preview of every preset
+projects/placement365/index.html             the tracker: markup, CSS and JS in one file
+projects/placement365/test_app.js            69 jsdom checks against that page
+docs/placement365/                           the same files, published by site/build_site.py
 tools/apk/                                   SDK-free APK builder (AXML encoder, signer, dex audit)
 site/build_site.py                           generates the deployed page in docs/
 docs/                                        what Vercel serves: the landing page + renders

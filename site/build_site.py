@@ -406,6 +406,8 @@ python3 tools/apk/build_apk.py --out dist/tiltsecret-1.3.1.apk</pre>
   <p>Source: <a href="{REPO_URL}">github.com/xpdev3/Brainstorm</a> ·
      Full documentation, deep dives and release artifacts: <a href="{DRIVE_URL}">the Drive vault</a></p>
   <p>TiltSecret and ChirpDrop — two experiments in doing hard things with nothing but core Java.</p>
+  <p>Also here: <a href="placement365/">365 Placement Tracker</a> — a year of placement prep, installable
+     from your phone's browser.</p>
 </div></footer>
 </body>
 </html>
@@ -413,6 +415,34 @@ python3 tools/apk/build_apk.py --out dist/tiltsecret-1.3.1.apk</pre>
     out = DOCS / "index.html"
     out.write_text(html, encoding="utf-8")
     print("wrote %s (%.0f KB)" % (out, out.stat().st_size / 1024))
+
+    publish_app()
+
+
+def publish_app():
+    """Copy the 365 Placement Tracker into docs/placement365 so it is served from the live site.
+
+    The app is plain static files, so publishing is a copy. It lives at /placement365/ on the
+    deployment, which is also where its service worker scope sits — that is what makes
+    "Add to Home Screen" work straight from the link.
+    """
+    source = ROOT / "projects" / "placement365"
+    target = DOCS / "placement365"
+    required = ("index.html", "manifest.webmanifest", "sw.js")
+    for name in required:
+        if not (source / name).exists():
+            raise SystemExit("missing %s — the tracker lives in projects/placement365" % name)
+
+    if target.exists():
+        shutil.rmtree(target)
+    target.mkdir(parents=True)
+    for name in required:
+        shutil.copyfile(source / name, target / name)
+    shutil.copytree(source / "icons", target / "icons")
+
+    total = sum(path.stat().st_size for path in target.rglob("*") if path.is_file())
+    print("wrote %s/ (%d files, %.0f KB)" % (target.relative_to(ROOT), len(list(target.rglob("*"))) - 1,
+                                             total / 1024))
 
 
 if __name__ == "__main__":

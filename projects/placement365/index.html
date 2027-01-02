@@ -1,0 +1,1385 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F172A">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="365 Placement Tracker — a year of DSA, Java and one big project, tracked offline on your phone.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="365 Tracker">
+<title>365 Placement Tracker</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="icon" href="./icons/icon-192.png" sizes="192x192">
+<style>
+  :root {
+    --bg: #0F172A;
+    --bg-2: #131D33;
+    --card: #16203A;
+    --card-2: #1A2542;
+    --line: #243253;
+    --text: #E9EEFA;
+    --muted: #93A1C0;
+    --dim: #6C7A98;
+    --java: #F59E0B;
+    --dsa: #22C55E;
+    --task: #3B82F6;
+    --danger: #EF4444;
+    --radius: 26px;
+    --shadow: 0 18px 40px -28px rgba(0, 0, 0, .9);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
+  }
+  body::before {
+    content: "";
+    position: fixed; inset: 0; pointer-events: none;
+    background:
+      radial-gradient(120% 60% at 50% -10%, rgba(59, 130, 246, .18), transparent 70%),
+      radial-gradient(90% 50% at 100% 0%, rgba(245, 158, 11, .10), transparent 60%),
+      radial-gradient(80% 45% at 0% 100%, rgba(34, 197, 94, .10), transparent 60%);
+  }
+
+  .app {
+    position: relative;
+    max-width: 430px;
+    margin: 0 auto;
+    min-height: 100dvh;
+    padding: max(14px, env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom));
+  }
+
+  .view { display: none; animation: in .22s ease both; }
+  .view.is-active { display: block; }
+  @keyframes in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  /* ---------- header ---------- */
+  .top { padding: 8px 4px 18px; }
+  .top__eyebrow {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
+  }
+  .top__eyebrow b { color: var(--text); font-weight: 600; letter-spacing: .02em; text-transform: none; }
+  .top__date { font-size: 30px; font-weight: 800; letter-spacing: -.02em; margin: 6px 0 2px; }
+  .top__week { color: var(--muted); font-size: 14px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 9px 13px; border-radius: 999px; font-size: 13.5px; font-weight: 600;
+    background: var(--card); border: 1px solid var(--line); color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  .chip--flame { border-color: rgba(245, 158, 11, .38); background: rgba(245, 158, 11, .10); }
+  .chip--flame.is-cold { border-color: var(--line); background: var(--card); color: var(--muted); }
+  .chip small { color: var(--muted); font-weight: 500; }
+
+  .yearline { margin-top: 16px; }
+  .yearline__top {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 13px; color: var(--muted); margin-bottom: 8px;
+  }
+  .yearline__top b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+  /* ---------- bars ---------- */
+  .bar { height: 10px; border-radius: 999px; background: rgba(255, 255, 255, .07); overflow: hidden; }
+  .bar > i {
+    display: block; height: 100%; width: 0; border-radius: 999px;
+    background: var(--task); transition: width .35s cubic-bezier(.4, 0, .2, 1);
+  }
+  .bar--dsa > i { background: linear-gradient(90deg, #16A34A, var(--dsa)); }
+  .bar--java > i { background: linear-gradient(90deg, #D97706, var(--java)); }
+  .bar--total > i { background: linear-gradient(90deg, #2563EB, #22D3EE); }
+  .bar--sm { height: 7px; }
+
+  /* ---------- cards ---------- */
+  .card {
+    position: relative;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, 0) 55%), var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 14px;
+    box-shadow: var(--shadow);
+  }
+  .card--task { border-color: rgba(59, 130, 246, .30); }
+  .card--java { border-color: rgba(245, 158, 11, .28); }
+  .card--dsa { border-color: rgba(34, 197, 94, .30); }
+  .card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .card__title { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+  .card__sub { font-size: 13px; color: var(--muted); margin-top: 3px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 8px; }
+  .dot--task { background: var(--task); box-shadow: 0 0 12px rgba(59, 130, 246, .8); }
+  .dot--java { background: var(--java); box-shadow: 0 0 12px rgba(245, 158, 11, .8); }
+  .dot--dsa { background: var(--dsa); box-shadow: 0 0 12px rgba(34, 197, 94, .8); }
+
+  /* ---------- task rows ---------- */
+  .rows { margin-top: 14px; display: grid; gap: 2px; }
+  .row {
+    display: flex; align-items: center; gap: 14px;
+    width: 100%; padding: 12px 8px 12px 4px; min-height: 56px;
+    background: none; border: 0; border-radius: 16px; color: var(--text);
+    font: inherit; text-align: left; cursor: pointer;
+  }
+  .row:active { background: rgba(255, 255, 255, .05); }
+  .row + .row { border-top: 1px solid rgba(255, 255, 255, .06); }
+  .row__label { flex: 1; font-size: 15.5px; }
+  .row.is-done .row__label { color: var(--muted); text-decoration: line-through; text-decoration-color: rgba(147, 161, 192, .6); }
+  .row__meta { font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .check {
+    width: 28px; height: 28px; flex: none; border-radius: 10px;
+    border: 2px solid #34425F; display: grid; place-items: center; color: transparent;
+  }
+  .row.is-done .check { background: var(--dsa); border-color: var(--dsa); color: #06240F; }
+  .row[data-accent="java"].is-done .check { background: var(--java); border-color: var(--java); color: #241503; }
+  .row[data-accent="task"].is-done .check { background: var(--task); border-color: var(--task); color: #041229; }
+  .check svg { width: 16px; height: 16px; }
+
+  /* ---------- buttons ---------- */
+  .btn {
+    appearance: none; border: 1px solid var(--line); background: var(--card-2); color: var(--text);
+    font: inherit; font-weight: 650; font-size: 15px; letter-spacing: .01em;
+    padding: 14px 16px; border-radius: 18px; min-height: 52px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    cursor: pointer; width: 100%;
+  }
+  .btn:active { transform: scale(.985); }
+  .btn--easy { color: #BBF7D0; background: rgba(34, 197, 94, .13); border-color: rgba(34, 197, 94, .38); }
+  .btn--medium { color: #FDE68A; background: rgba(245, 158, 11, .13); border-color: rgba(245, 158, 11, .38); }
+  .btn--hard { color: #FECACA; background: rgba(239, 68, 68, .13); border-color: rgba(239, 68, 68, .38); }
+  .btn--primary { background: linear-gradient(180deg, #3B82F6, #2563EB); border-color: #2563EB; color: #fff; }
+  .btn--ghost { background: transparent; }
+  .btn--danger { color: #FECACA; border-color: rgba(239, 68, 68, .45); background: rgba(239, 68, 68, .10); }
+  .btn--done { background: rgba(34, 197, 94, .14); border-color: rgba(34, 197, 94, .42); color: #BBF7D0; }
+  .btn--sm { min-height: 44px; font-size: 14px; padding: 10px 14px; border-radius: 14px; width: auto; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* ---------- dsa card ---------- */
+  .dsa-top { display: flex; align-items: flex-end; gap: 10px; margin: 14px 0 4px; }
+  .dsa-total { font-size: 52px; line-height: .95; font-weight: 800; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+  .dsa-goal { color: var(--muted); font-size: 14px; padding-bottom: 6px; }
+  .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0 6px; }
+  .metric { background: rgba(255, 255, 255, .04); border-radius: 16px; padding: 12px 14px; }
+  .metric__label { font-size: 12px; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+  .metric__value { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .metric__value span { color: var(--dim); font-weight: 500; font-size: 15px; }
+  .bars { display: grid; gap: 12px; margin-top: 14px; }
+  .bars__line { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
+  .bars__line b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .diff { display: flex; gap: 8px; margin-top: 16px; }
+  .pill {
+    flex: 1; text-align: center; padding: 8px 6px; border-radius: 12px;
+    background: rgba(255, 255, 255, .04); border: 1px solid var(--line);
+    font-size: 12px; color: var(--muted);
+  }
+  .pill b { display: block; font-size: 17px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .undo { display: flex; justify-content: flex-end; margin-top: 10px; }
+
+  /* ---------- countdown ---------- */
+  .counts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+  .count { background: rgba(255, 255, 255, .04); border-radius: 18px; padding: 14px; }
+  .count__n { font-size: 30px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+  .count__l { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+  /* ---------- bullets ---------- */
+  .bullets { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+  .bullets li { display: flex; gap: 10px; font-size: 14.5px; color: #CBD5EA; }
+  .bullets .n {
+    flex: none; width: 22px; height: 22px; border-radius: 8px; display: grid; place-items: center;
+    font-size: 11.5px; font-weight: 700; color: #1A1405; background: var(--java);
+  }
+  .weekline { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .weekline b { color: var(--java); }
+
+  /* ---------- roadmap ---------- */
+  .section-title { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 6px 4px 12px; }
+  .weeks { display: grid; gap: 10px; }
+  .week {
+    border: 1px solid var(--line); border-radius: 20px; background: var(--card);
+    overflow: hidden;
+  }
+  .week.is-current { border-color: rgba(245, 158, 11, .55); box-shadow: 0 0 0 1px rgba(245, 158, 11, .18) inset; }
+  .week.is-done .week__no { background: rgba(34, 197, 94, .18); color: #BBF7D0; border-color: rgba(34, 197, 94, .4); }
+  .week__head {
+    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px;
+    padding: 12px 14px; background: none; border: 0; color: inherit; font: inherit;
+    text-align: left; cursor: pointer;
+  }
+  .week__no {
+    flex: none; width: 42px; height: 42px; border-radius: 14px; border: 1px solid var(--line);
+    display: grid; place-items: center; font-size: 13px; font-weight: 700;
+    color: var(--muted); font-variant-numeric: tabular-nums;
+  }
+  .week__main { flex: 1; min-width: 0; }
+  .week__title { font-size: 14.5px; font-weight: 600; }
+  .week__phase { font-size: 12px; color: var(--dim); margin-top: 2px; }
+  .week__count { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .week__body { padding: 0 14px 16px; display: none; }
+  .week.is-open .week__body { display: block; animation: in .18s ease both; }
+  .week .bar { margin-top: 4px; }
+
+  /* ---------- dsa screen ---------- */
+  .hero { text-align: center; padding: 10px 0 4px; }
+  .hero__n { font-size: 64px; font-weight: 800; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .hero__l { color: var(--muted); font-size: 14px; margin-top: 4px; }
+  .chart { display: flex; align-items: flex-end; gap: 6px; height: 84px; margin-top: 16px; }
+  .chart__col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; height: 100%; }
+  .chart__bar { width: 100%; border-radius: 7px; background: rgba(34, 197, 94, .35); min-height: 3px; }
+  .chart__bar.is-max { background: var(--dsa); }
+  .chart__day { font-size: 9.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .hist { display: grid; gap: 8px; margin-top: 6px; }
+  .hist__row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, .035);
+    border: 1px solid rgba(255, 255, 255, .05);
+  }
+  .hist__date { font-size: 14px; }
+  .hist__meta { font-size: 12px; color: var(--dim); margin-top: 2px; }
+  .hist__n { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .empty { color: var(--dim); font-size: 14px; text-align: center; padding: 18px 0; }
+
+  /* ---------- settings ---------- */
+  .field { display: grid; gap: 8px; margin-top: 12px; }
+  .field label { font-size: 13px; color: var(--muted); }
+  input[type="date"], input[type="text"], input[type="file"] {
+    width: 100%; min-height: 52px; padding: 12px 14px; border-radius: 16px;
+    background: var(--card-2); border: 1px solid var(--line); color: var(--text);
+    font: inherit; font-size: 16px;
+  }
+  input[type="file"] { font-size: 14px; padding: 8px; }
+  .hint { font-size: 12.5px; color: var(--dim); }
+  .kv { display: flex; justify-content: space-between; gap: 12px; padding: 10px 2px; font-size: 14px; }
+  .kv + .kv { border-top: 1px solid rgba(255, 255, 255, .06); }
+  .kv span { color: var(--muted); }
+  .kv b { font-variant-numeric: tabular-nums; }
+
+  /* ---------- tab bar ---------- */
+  .tabbar {
+    position: fixed; left: 50%; bottom: 0; transform: translateX(-50%);
+    width: 100%; max-width: 430px; z-index: 20;
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+    background: rgba(15, 23, 42, .82);
+    border-top: 1px solid var(--line);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+  }
+  .tab {
+    appearance: none; background: none; border: 0; color: var(--dim);
+    display: grid; place-items: center; gap: 4px; padding: 8px 4px 6px;
+    font: inherit; font-size: 11.5px; font-weight: 600; letter-spacing: .01em;
+    border-radius: 14px; cursor: pointer; min-height: 56px;
+  }
+  .tab svg { width: 22px; height: 22px; }
+  .tab.is-active { color: var(--text); }
+  .tab.is-active svg { color: var(--task); }
+
+  /* ---------- toast + banner ---------- */
+  .toast {
+    position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom));
+    transform: translate(-50%, 12px); opacity: 0; pointer-events: none;
+    background: #0B1220; border: 1px solid var(--line); color: var(--text);
+    padding: 11px 16px; border-radius: 999px; font-size: 13.5px; font-weight: 600;
+    z-index: 40; transition: opacity .2s, transform .2s; max-width: 88vw; text-align: center;
+  }
+  .toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+  .banner {
+    display: none; margin-bottom: 12px; padding: 12px 14px; border-radius: 16px;
+    background: rgba(239, 68, 68, .12); border: 1px solid rgba(239, 68, 68, .4);
+    color: #FECACA; font-size: 13px;
+  }
+  .banner.is-on { display: block; }
+  .prestart {
+    display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 20px;
+    background: rgba(59, 130, 246, .12); border: 1px solid rgba(59, 130, 246, .35);
+    margin-bottom: 14px; font-size: 14px; color: #DBEAFE;
+  }
+  .prestart b { font-variant-numeric: tabular-nums; }
+  .foot { text-align: center; color: var(--dim); font-size: 11.5px; padding: 18px 0 4px; }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="banner" id="storageBanner"></div>
+
+  <main id="views">
+    <section class="view is-active" id="view-home" aria-label="Today"></section>
+    <section class="view" id="view-roadmap" aria-label="Roadmap"></section>
+    <section class="view" id="view-dsa" aria-label="DSA tracker"></section>
+    <section class="view" id="view-settings" aria-label="Settings"></section>
+  </main>
+
+  <nav class="tabbar" role="tablist" aria-label="Main">
+    <button class="tab is-active" data-tab="home" role="tab" aria-selected="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+      Home
+    </button>
+    <button class="tab" data-tab="roadmap" role="tab" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="7" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="17" cy="19" r="1.6" fill="currentColor" stroke="none"/></svg>
+      Roadmap
+    </button>
+    <button class="tab" data-tab="dsa" role="tab" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+      DSA
+    </button>
+    <button class="tab" data-tab="settings" role="tab" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 8.6a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+      Settings
+    </button>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* =====================================================================
+     1. Constants and roadmap data
+     ===================================================================== */
+
+  const STORE_KEY = "placement365.v1";
+  const TOTAL_GOAL = 500;      // problems in one year
+  const DAILY_TARGET = 2;      // mission: 2 problems a day
+  const WEEK_TARGET = 14;      // 7 days x 2
+  const JOURNEY_DAYS = 365;
+  const INTERNSHIP_WEEK = 26;  // applications start here
+  const WEEKS = 52;
+
+  // w: week number · phase: the block it belongs to · title: the week's theme
+  // d: the three deliverables the "This Week Focus" card shows
+  const ROADMAP = [
+    { w: 1,  phase: "Exam Phase", title: "5th Sem Exam Revision + Exams", d: [
+      "Revise unit-wise notes for every subject",
+      "Solve two previous-year papers per subject",
+      "Finish each exam with a clean night's sleep" ] },
+    { w: 2,  phase: "Reset & Setup", title: "Rest + Setup Tools + GitHub Profile", d: [
+      "Install JDK 21, IntelliJ, Git, Postman and run each once",
+      "Publish three repos with real READMEs",
+      "Rewrite your GitHub profile README and pin your best repo" ] },
+    { w: 3,  phase: "Foundation", title: "Git Properly + Core Java OOP", d: [
+      "Practise branch, merge, rebase and cherry-pick on a scratch repo",
+      "Rewrite an old program using classes, interfaces and inheritance",
+      "Write the four OOP pillars in your own words with code" ] },
+    { w: 4,  phase: "Foundation", title: "Core Java — String, StringBuilder, Collections", d: [
+      "Twenty String and StringBuilder problems",
+      "Use ArrayList, HashMap and HashSet from scratch programs",
+      "Solve three collection-based DSA problems" ] },
+    { w: 5,  phase: "Foundation", title: "Core Java — Streams, Exceptions + DSA Arrays", d: [
+      "Convert ten loops into filter/map/reduce/collect",
+      "Handle five error cases with your own exceptions",
+      "Solve seven array problems: sums, Kadane, rotate, prefix sums" ] },
+    { w: 6,  phase: "Backend SQL", title: "SQL Advanced — JOIN, GROUP BY, Subqueries", d: [
+      "Write ten JOIN queries on a three-table schema",
+      "GROUP BY reports: top-N per group, running totals",
+      "Solve five subquery and CTE problems" ] },
+    { w: 7,  phase: "Backend SQL", title: "SQL — Index, Normalization, ACID + DSA HashMap", d: [
+      "EXPLAIN five queries and add the right indexes",
+      "Take one messy schema to 3NF and document each step",
+      "Solve seven HashMap and two-pointer problems" ] },
+    { w: 8,  phase: "Backend SQL", title: "Hibernate/JPA Basics + DSA LinkedList, Stack, Queue", d: [
+      "Map three entities with @OneToMany and fetch types",
+      "Build a repository layer with Spring Data JPA",
+      "Solve seven linked-list, stack and queue problems" ] },
+    { w: 9,  phase: "Spring Boot Core", title: "Spring Boot Basics — First REST API", d: [
+      "Create a Spring Boot project with three GET endpoints",
+      "Return proper JSON and status codes from a controller",
+      "Test every endpoint in Postman and save the collection" ] },
+    { w: 10, phase: "Spring Boot Core", title: "Spring Boot + MySQL — Full CRUD", d: [
+      "Connect Spring Boot to MySQL through application.yml",
+      "Implement POST, PUT and DELETE on a JPA repository",
+      "Prove all five endpoints against a live database" ] },
+    { w: 11, phase: "Spring Boot Core", title: "Validation, Exception Handling, Postman Testing", d: [
+      "Add @Valid to every request DTO with clear messages",
+      "One @RestControllerAdvice returning a standard error body",
+      "Write fifteen Postman tests and run the collection" ] },
+    { w: 12, phase: "LearnHub", title: "Project LearnHub — Database Design Final", d: [
+      "Design eight or more tables: users, roles, courses, lessons, progress",
+      "Draw the ER diagram and resolve every many-to-many",
+      "Seed realistic sample data for demos" ] },
+    { w: 13, phase: "LearnHub", title: "Project — User Register/Login + BCrypt", d: [
+      "Register and login endpoints with BCrypt hashing",
+      "Auth wired through every protected route",
+      "Test duplicate email, wrong password and missing fields" ] },
+    { w: 14, phase: "LearnHub", title: "Project — Admin Course CRUD", d: [
+      "Admin-only create, edit and delete for courses",
+      "Role check on each admin route",
+      "Full course lifecycle proven in Postman" ] },
+    { w: 15, phase: "LearnHub", title: "Project — Lessons, Enrollment, Progress", d: [
+      "Lessons belong to courses in an explicit order",
+      "Enroll endpoint with duplicate protection",
+      "Progress percentage per student per course" ] },
+    { w: 16, phase: "LearnHub", title: "Project — Quiz System, Auto Score", d: [
+      "Quiz with questions, options and one correct answer",
+      "Submit endpoint that scores automatically",
+      "Store attempts and show the best score" ] },
+    { w: 17, phase: "LearnHub", title: "Project — Student Dashboard + Search", d: [
+      "Dashboard endpoint: courses, progress, scores",
+      "Course search with keyword and pagination",
+      "Cache one expensive dashboard query" ] },
+    { w: 18, phase: "LearnHub", title: "Spring Security + JWT + Swagger Docs", d: [
+      "Lock every endpoint behind JWT with roles",
+      "Add Swagger UI and document all controllers",
+      "Prove 401 and 403 behaviour in Postman" ] },
+    { w: 19, phase: "LearnHub", title: "JUnit Testing + Finish Project v1", d: [
+      "Unit-test services and one controller slice",
+      "Reach 60%+ coverage on the service layer",
+      "Tag and release LearnHub v1" ] },
+    { w: 20, phase: "LearnHub", title: "Project Polish — README, Demo Video", d: [
+      "README with screenshots, setup steps and an API table",
+      "Record a three-minute demo video",
+      "Fix every bug the demo run exposes" ] },
+    { w: 21, phase: "Deploy & DevOps", title: "Docker — Dockerfile for Spring Boot", d: [
+      "Multi-stage Dockerfile producing a small image",
+      "Run the container locally against MySQL",
+      "Document the build and run commands" ] },
+    { w: 22, phase: "Deploy & DevOps", title: "Docker Compose — App + MySQL", d: [
+      "compose.yml with app, MySQL and healthchecks",
+      "One command brings the stack up from scratch",
+      "Persist database data in a named volume" ] },
+    { w: 23, phase: "Deploy & DevOps", title: "Deploy on Render/AWS + Linux Basics", d: [
+      "Deploy the API publicly with environment variables",
+      "Practise twenty-five Linux commands: ps, grep, tail, chmod",
+      "Read logs and fix one real production error" ] },
+    { w: 24, phase: "Deploy & DevOps", title: "GitHub Actions CI/CD Setup", d: [
+      "CI job that builds and tests on every push",
+      "Auto-deploy to Render from main",
+      "Status badge in the README" ] },
+    { w: 25, phase: "Career", title: "Resume Making + LinkedIn + GitHub Polish", d: [
+      "One-page resume with LearnHub on top",
+      "LinkedIn headline, About and featured projects",
+      "Pin repos, add topics and screenshots" ] },
+    { w: 26, phase: "Career", title: "Internship Applying Start + OA Practice", d: [
+      "Apply to ten internships this week",
+      "Track every application in one sheet",
+      "One timed OA practice test" ] },
+    { w: 27, phase: "DSA Deep Dive", title: "DSA Trees Easy/Medium", d: [
+      "All four traversals: inorder, preorder, postorder, level order",
+      "Solve eight easy and medium tree problems",
+      "BST insert, delete and search from scratch" ] },
+    { w: 28, phase: "DSA Deep Dive", title: "DSA Trees Advanced + BFS/DFS", d: [
+      "Diameter, LCA, path sums, left and right views",
+      "Solve eight BFS/DFS problems on grids",
+      "Revise the recursion patterns you used" ] },
+    { w: 29, phase: "DSA Deep Dive", title: "DSA Graphs", d: [
+      "Represent graphs with adjacency lists",
+      "BFS, DFS, cycle detection, topological sort",
+      "Solve eight graph problems" ] },
+    { w: 30, phase: "DSA Deep Dive", title: "DSA Heap, Greedy, Recursion Revision", d: [
+      "Heap: kth largest, merge k lists, top-k frequent",
+      "Five greedy problems with a written justification",
+      "Revise recursion and backtracking templates" ] },
+    { w: 31, phase: "CS Core", title: "OS Revision — Process, Thread, Deadlock", d: [
+      "Notes on process vs thread and context switching",
+      "Deadlock conditions with a real example",
+      "Solve fifteen OS MCQs" ] },
+    { w: 32, phase: "CS Core", title: "Networks Revision — TCP/IP, HTTP, DNS", d: [
+      "Trace one request from URL to response",
+      "TCP vs UDP, three-way handshake, HTTP codes",
+      "Solve fifteen network MCQs" ] },
+    { w: 33, phase: "CS Core", title: "DBMS Revision — Transactions, B-Tree, Normalization", d: [
+      "ACID with isolation-level examples",
+      "How a B-tree index finds a row in three steps",
+      "Normalise one schema and explain each step" ] },
+    { w: 34, phase: "System Design", title: "System Design 1 — Load Balancer, Caching, CDN", d: [
+      "Draw a load-balanced three-tier architecture",
+      "Cache strategies: write-through, write-back, TTL",
+      "Explain when a CDN actually helps" ] },
+    { w: 35, phase: "System Design", title: "System Design 2 — DB Scaling, Kafka, Redis", d: [
+      "Replication vs sharding trade-offs",
+      "When to use Kafka, and what a partition is",
+      "Design a URL shortener on paper" ] },
+    { w: 36, phase: "Interview Ready", title: "Mock Interviews + Project Deep Dive", d: [
+      "Two mock interviews with a friend or senior",
+      "Five-minute LearnHub story: problem, design, trade-offs",
+      "Write answers to ten project questions" ] },
+    { w: 37, phase: "Advanced Backend", title: "Advanced Backend — Redis in Spring Boot", d: [
+      "Add Spring Cache with Redis to two endpoints",
+      "Measure response time before and after",
+      "Handle cache invalidation on update" ] },
+    { w: 38, phase: "Advanced Backend", title: "Kafka Basics in Spring Boot", d: [
+      "Producer and consumer for one real event",
+      "Handle retries and a dead-letter topic",
+      "Document the event flow" ] },
+    { w: 39, phase: "Advanced Backend", title: "Microservices Basics — API Gateway", d: [
+      "Split one feature into a second service",
+      "Route both through a gateway",
+      "Handle one cross-service failure gracefully" ] },
+    { w: 40, phase: "Advanced Backend", title: "File Upload + Email in Project", d: [
+      "File upload with size and type validation",
+      "Store files safely and serve them back",
+      "Send a real email on registration" ] },
+    { w: 41, phase: "LearnHub v2", title: "Project Optimization — Indexes, Performance", d: [
+      "Find the three slowest queries and index them",
+      "Add pagination everywhere it is missing",
+      "Before and after numbers in the README" ] },
+    { w: 42, phase: "LearnHub v2", title: "LearnHub v2 Improvements", d: [
+      "Ship two features users asked for",
+      "Better error messages in the UI",
+      "Update the demo video" ] },
+    { w: 43, phase: "Career", title: "Internship Work / Open Source", d: [
+      "Pick one good-first-issue",
+      "Ship a clean pull request with tests",
+      "Write what you learned in a short post" ] },
+    { w: 44, phase: "Interview Sprint", title: "Core Java Top 100 Questions", d: [
+      "Answer a hundred questions out loud, one pass",
+      "Redo the twenty you fumbled",
+      "Write a one-page cheat sheet" ] },
+    { w: 45, phase: "Interview Sprint", title: "Placement OA Sprint — 3 Timed Tests", d: [
+      "Three timed tests in exam conditions",
+      "Review every wrong answer the same day",
+      "Track accuracy per topic" ] },
+    { w: 46, phase: "Interview Sprint", title: "DSA Revision Sheet 1", d: [
+      "Arrays, strings, two pointers, sliding window",
+      "Solve fifteen revision problems without hints",
+      "Re-read your own old solutions" ] },
+    { w: 47, phase: "Interview Sprint", title: "DSA Revision Sheet 2 + SQL", d: [
+      "Trees, graphs, heaps, DP basics",
+      "Twenty SQL queries covering every clause type",
+      "One timed mixed test" ] },
+    { w: 48, phase: "Interview Sprint", title: "Mock Interviews with Friends/Seniors", d: [
+      "Three mock interviews with different interviewers",
+      "Record and review one of them",
+      "Fix the two weakest answers" ] },
+    { w: 49, phase: "Company Prep", title: "Company Specific — Microsoft, Cisco, Amazon", d: [
+      "Amazon: leadership principles and two problem patterns",
+      "Microsoft: trees, strings, low-level design",
+      "Cisco: networking, OS and moderate DSA" ] },
+    { w: 50, phase: "Company Prep", title: "HR Questions + Resume Final", d: [
+      "Write answers to fifteen HR questions",
+      "Resume reviewed by two people and finalised",
+      "Prepare your three strongest project stories" ] },
+    { w: 51, phase: "Final Push", title: "Light Revision + Documents Ready", d: [
+      "Light revision of notes, no new topics",
+      "Documents in one folder: resume, marksheets, ID",
+      "Test your setup: camera, mic, network" ] },
+    { w: 52, phase: "Final Push", title: "Final Revision + Apply Everywhere", d: [
+      "Apply to every role you qualify for",
+      "Revise cheat sheets daily",
+      "Finish the year and plan the next ninety days" ] }
+  ];
+
+  /* =====================================================================
+     2. Dates — everything is local-time, days are "YYYY-MM-DD" strings
+     ===================================================================== */
+
+  const DAY_MS = 86400000;
+
+  function pad(n) { return n < 10 ? "0" + n : "" + n; }
+
+  function ymd(date) {
+    return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate());
+  }
+
+  function parseYmd(text) {
+    const parts = String(text || "").split("-");
+    const year = Number(parts[0]);
+    const month = Number(parts[1]);
+    const day = Number(parts[2]);
+    if (!year || !month || !day) { return null; }
+    return new Date(year, month - 1, day, 12, 0, 0, 0);
+  }
+
+  function isYmd(text) { return /^\d{4}-\d{2}-\d{2}$/.test(String(text || "")) && !!parseYmd(text); }
+
+  function todayYmd() { return ymd(new Date()); }
+
+  function addDays(text, delta) {
+    const date = parseYmd(text);
+    if (!date) { return text; }
+    date.setDate(date.getDate() + delta);
+    return ymd(date);
+  }
+
+  // whole days from a to b (b - a)
+  function daysBetween(a, b) {
+    const from = parseYmd(a);
+    const to = parseYmd(b);
+    if (!from || !to) { return 0; }
+    return Math.round((to.getTime() - from.getTime()) / DAY_MS);
+  }
+
+  // Jan 12 of this year, or of next year if that date has passed
+  function defaultStart() {
+    const now = new Date();
+    const candidate = new Date(now.getFullYear(), 0, 12, 12, 0, 0, 0);
+    if (candidate.getTime() < new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12).getTime()) {
+      candidate.setFullYear(now.getFullYear() + 1);
+    }
+    return ymd(candidate);
+  }
+
+  /* =====================================================================
+     3. Pure logic — exported on window.__P365 so tests can call it directly
+     ===================================================================== */
+
+  function weekInfo(today, start) {
+    const elapsed = daysBetween(start, today);
+    const day = elapsed + 1;
+    const raw = Math.floor(elapsed / 7) + 1;
+    const started = elapsed >= 0;
+    const finished = elapsed >= JOURNEY_DAYS;
+    const week = started ? Math.min(WEEKS, Math.max(1, raw)) : 0;
+    const shownDay = started ? Math.min(JOURNEY_DAYS, day) : 0;
+    return {
+      elapsed: Math.max(0, elapsed),
+      day: shownDay,
+      week: week,
+      raw: raw,
+      started: started,
+      finished: finished,
+      remaining: started ? Math.max(0, JOURNEY_DAYS - shownDay) : JOURNEY_DAYS,
+      weekStart: started ? addDays(start, (Math.max(1, raw) - 1) * 7) : start
+    };
+  }
+
+  function weekData(week) {
+    return ROADMAP[Math.min(WEEKS, Math.max(1, week)) - 1];
+  }
+
+  function internshipDate(start) {
+    return addDays(start, (INTERNSHIP_WEEK - 1) * 7);
+  }
+
+  // consecutive days, ending today or yesterday, where every mission task is done
+  function streakOf(store, today) {
+    let cursor = today;
+    if (!isDayComplete(store, cursor)) {
+      cursor = addDays(cursor, -1);
+      if (!isDayComplete(store, cursor)) { return 0; }
+    }
+    let count = 0;
+    while (isDayComplete(store, cursor) && count < JOURNEY_DAYS + 400) {
+      count += 1;
+      cursor = addDays(cursor, -1);
+    }
+    return count;
+  }
+
+  function dsaOn(store, date) {
+    const entry = (store.dsa && store.dsa[date]) || null;
+    const easy = entry ? Number(entry.easy) || 0 : 0;
+    const medium = entry ? Number(entry.medium) || 0 : 0;
+    const hard = entry ? Number(entry.hard) || 0 : 0;
+    return { easy: easy, medium: medium, hard: hard, total: easy + medium + hard };
+  }
+
+  function dsaTotal(store) {
+    let easy = 0, medium = 0, hard = 0;
+    Object.keys(store.dsa || {}).forEach(function (date) {
+      const entry = dsaOn(store, date);
+      easy += entry.easy; medium += entry.medium; hard += entry.hard;
+    });
+    return { easy: easy, medium: medium, hard: hard, total: easy + medium + hard };
+  }
+
+  function dsaInRange(store, from, to) {
+    let total = 0;
+    Object.keys(store.dsa || {}).forEach(function (date) {
+      if (date >= from && date <= to) { total += dsaOn(store, date).total; }
+    });
+    return total;
+  }
+
+  function tasksOn(store, date) {
+    return Object.assign({ dsa: false, learn: false, revise: false, github: false },
+      (store.tasks && store.tasks[date]) || {});
+  }
+
+  // the DSA mission row is ticked automatically once two problems are logged
+  function isDsaMissionDone(store, date) {
+    return dsaOn(store, date).total >= DAILY_TARGET || tasksOn(store, date).dsa === true;
+  }
+
+  function isDayComplete(store, date) {
+    const tasks = tasksOn(store, date);
+    return isDsaMissionDone(store, date) && tasks.learn && tasks.revise && tasks.github;
+  }
+
+  /* =====================================================================
+     4. Storage
+     ===================================================================== */
+
+  function freshStore() {
+    return { v: 1, settings: { startDate: defaultStart() }, tasks: {}, dsa: {}, weeks: {}, extras: [] };
+  }
+
+  let storageWorks = true;
+  let memoryStore = null;
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (!raw) { return freshStore(); }
+      const parsed = JSON.parse(raw);
+      return normalize(parsed);
+    } catch (error) {
+      storageWorks = false;
+      return memoryStore || freshStore();
+    }
+  }
+
+  function normalize(input) {
+    const store = freshStore();
+    if (!input || typeof input !== "object") { return store; }
+    if (input.settings && isYmd(input.settings.startDate)) { store.settings.startDate = input.settings.startDate; }
+    if (input.tasks && typeof input.tasks === "object") { store.tasks = input.tasks; }
+    if (input.dsa && typeof input.dsa === "object") { store.dsa = input.dsa; }
+    if (input.weeks && typeof input.weeks === "object") { store.weeks = input.weeks; }
+    if (Array.isArray(input.extras)) { store.extras = input.extras.slice(0, 500); }
+    return store;
+  }
+
+  function save() {
+    memoryStore = store;
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(store));
+      storageWorks = true;
+    } catch (error) {
+      storageWorks = false;
+      const banner = document.getElementById("storageBanner");
+      banner.textContent = "This browser is blocking local storage, so your progress will vanish when you close the tab. Turn off private browsing to keep it.";
+      banner.classList.add("is-on");
+    }
+  }
+
+  let store = load();
+
+  /* =====================================================================
+     5. View state
+     ===================================================================== */
+
+  let activeTab = "home";
+  let openWeek = null;
+
+  const esc = function (text) {
+    return String(text == null ? "" : text)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  };
+
+  const pct = function (value, max) {
+    if (!max) { return 0; }
+    return Math.max(0, Math.min(100, Math.round((value / max) * 100)));
+  };
+
+  const longDate = function (text) {
+    const date = parseYmd(text);
+    if (!date) { return text; }
+    return date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+  };
+
+  const shortDate = function (text) {
+    const date = parseYmd(text);
+    if (!date) { return text; }
+    return date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  };
+
+  function checkIcon() {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5 9.5 17.5 19.5 6.5"/></svg>';
+  }
+
+  function bar(value, max, cls) {
+    return '<div class="bar ' + (cls || "") + '"><i style="width:' + pct(value, max) + '%"></i></div>';
+  }
+
+  let toastTimer = null;
+  function toast(message) {
+    const node = document.getElementById("toast");
+    node.textContent = message;
+    node.classList.add("is-on");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { node.classList.remove("is-on"); }, 1800);
+  }
+
+  function buzz(ms) {
+    if (navigator.vibrate) { try { navigator.vibrate(ms || 8); } catch (error) { /* ignore */ } }
+  }
+
+  /* =====================================================================
+     6. Actions
+     ===================================================================== */
+
+  function bump(date, difficulty) {
+    const entry = Object.assign({ easy: 0, medium: 0, hard: 0 },
+      (store.dsa && store.dsa[date]) || {});
+    entry[difficulty] = (Number(entry[difficulty]) || 0) + 1;
+    store.dsa[date] = entry;
+    save();
+    buzz(10);
+  }
+
+  // -1 takes one problem off the newest day that has any: hard, then medium, then easy
+  function undoOne() {
+    const dates = Object.keys(store.dsa || {}).sort().reverse();
+    for (let i = 0; i < dates.length; i += 1) {
+      const date = dates[i];
+      const entry = dsaOn(store, date);
+      if (entry.total === 0) { continue; }
+      const drained = entry.total === 1;
+      const order = ["hard", "medium", "easy"];
+      for (let k = 0; k < order.length; k += 1) {
+        const key = order[k];
+        if (entry[key] > 0) {
+          entry[key] -= 1;
+          break;
+        }
+      }
+      store.dsa[date] = { easy: entry.easy, medium: entry.medium, hard: entry.hard };
+      if (drained) { delete store.dsa[date]; }
+      save();
+      buzz(8);
+      return true;
+    }
+    return false;
+  }
+
+  function toggleTask(key) {
+    const date = todayYmd();
+    const tasks = tasksOn(store, date);
+    if (key === "dsa" && dsaOn(store, date).total >= DAILY_TARGET) {
+      toast("Already done — two problems are in the log");
+      return;
+    }
+    tasks[key] = !tasks[key];
+    store.tasks[date] = tasks;
+    save();
+    buzz(8);
+  }
+
+  function toggleWeek(week) {
+    const current = store.weeks[week];
+    if (current && current.done) {
+      delete store.weeks[week];
+      toast("Week " + week + " reopened");
+    } else {
+      store.weeks[week] = { done: true, at: new Date().toISOString() };
+      toast("Week " + week + " marked complete");
+    }
+    save();
+    buzz(10);
+  }
+
+  function setStartDate(value) {
+    if (!isYmd(value)) { return; }
+    store.settings.startDate = value;
+    save();
+    toast("Journey starts " + shortDate(value));
+  }
+
+  function resetToday() {
+    const date = todayYmd();
+    delete store.tasks[date];
+    delete store.dsa[date];
+    save();
+    toast("Today reset");
+  }
+
+  function resetAll() {
+    if (!confirm("Erase every tick, every problem and your start date? This cannot be undone.")) { return; }
+    store = freshStore();
+    save();
+    toast("Everything reset");
+  }
+
+  function exportData() {
+    const blob = new Blob([JSON.stringify(store, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "placement365-" + todayYmd() + ".json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    toast("Backup downloaded");
+  }
+
+  function importData(file) {
+    const reader = new FileReader();
+    reader.onload = function () {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        store = normalize(parsed);
+        save();
+        render();
+        toast("Backup restored");
+      } catch (error) {
+        toast("That file is not valid JSON");
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  /* =====================================================================
+     7. Rendering — one function per screen
+     ===================================================================== */
+
+  function render() {
+    const today = todayYmd();
+    const start = store.settings.startDate;
+    const info = weekInfo(today, start);
+
+    if (activeTab === "home") { renderHome(today, start, info); }
+    if (activeTab === "roadmap") { renderRoadmap(today, info); }
+    if (activeTab === "dsa") { renderDsa(today, start, info); }
+    if (activeTab === "settings") { renderSettings(today, info); }
+
+    document.querySelectorAll(".view").forEach(function (view) {
+      view.classList.toggle("is-active", view.id === "view-" + activeTab);
+    });
+
+    document.querySelectorAll(".tab").forEach(function (tab) {
+      const on = tab.dataset.tab === activeTab;
+      tab.classList.toggle("is-active", on);
+      tab.setAttribute("aria-selected", on ? "true" : "false");
+    });
+  }
+
+  function renderHome(today, start, info) {
+    const week = info.week || 1;
+    const data = weekData(week);
+    const streak = streakOf(store, today);
+    const done = dsaTotal(store);
+    const todayCount = dsaOn(store, today).total;
+    const weekCount = dsaInRange(store, info.weekStart, addDays(info.weekStart, 6));
+    const tasks = tasksOn(store, today);
+    const weekDone = !!(store.weeks[week] && store.weeks[week].done);
+    const internIn = daysBetween(today, internshipDate(start));
+    const completedWeeks = Object.keys(store.weeks).filter(function (key) {
+      return store.weeks[key] && store.weeks[key].done;
+    }).length;
+    const pctYear = info.started ? pct(info.week, WEEKS) : 0;
+
+    const mission = [
+      { key: "dsa", label: "Solve 2 DSA problems", meta: todayCount + " / " + DAILY_TARGET, accent: "dsa", done: isDsaMissionDone(store, today) },
+      { key: "learn", label: "Learn / code 2 hours", meta: "2 h", accent: "java", done: !!tasks.learn },
+      { key: "revise", label: "Revise notes 30 minutes", meta: "30 m", accent: "task", done: !!tasks.revise },
+      { key: "github", label: "Push code to GitHub", meta: "1 commit", accent: "task", done: !!tasks.github }
+    ];
+
+    const missionRows = mission.map(function (item) {
+      return '<button class="row ' + (item.done ? "is-done" : "") + '" data-action="task" data-key="' + item.key +
+        '" data-accent="' + item.accent + '" aria-pressed="' + (item.done ? "true" : "false") + '">' +
+        '<span class="check">' + checkIcon() + "</span>" +
+        '<span class="row__label">' + esc(item.label) + "</span>" +
+        '<span class="row__meta">' + esc(item.meta) + "</span>" +
+        "</button>";
+    }).join("");
+
+    const bullets = data.d.map(function (text, i) {
+      return "<li><span class=\"n\">" + (i + 1) + "</span><span>" + esc(text) + "</span></li>";
+    }).join("");
+
+    const prestart = info.started ? "" :
+      '<div class="prestart"><span>🚀</span><span>Your 365 days start ' + esc(shortDate(start)) +
+      ' — <b>' + Math.abs(info.elapsed || daysBetween(today, start)) + " days</b> to go. Week 1 is on show below.</span></div>";
+
+    document.getElementById("view-home").innerHTML =
+      prestart +
+      '<header class="top">' +
+        '<div class="top__eyebrow">365 Placement Tracker</div>' +
+        '<div class="top__date">' + esc(longDate(today)) + "</div>" +
+        '<div class="top__week">' + (info.finished ? "365 days complete"
+          : info.started ? "Week " + info.week + " of 52 · Day " + info.day : "Not started yet") +
+          " · " + esc(data.phase) + "</div>" +
+        '<div class="chips">' +
+          '<span class="chip chip--flame ' + (streak > 0 ? "" : "is-cold") + '">🔥 ' + streak + " day streak</span>" +
+          '<span class="chip">Week <b>&nbsp;' + (info.started ? info.week : 0) + "&nbsp;</b> of 52</span>" +
+        "</div>" +
+        '<div class="yearline">' +
+          '<div class="yearline__top"><span>Year progress</span><b>' + pctYear + "%</b></div>" +
+          bar(pctYear, 100, "") +
+        "</div>" +
+      "</header>" +
+
+      '<section class="card card--task">' +
+        '<div class="card__head"><div><div class="card__title"><span class="dot dot--task"></span>Today\'s Mission</div>' +
+          '<div class="card__sub">' + esc(data.phase) + " · 4 tasks, fresh every day</div></div></div>" +
+        '<div class="rows">' + missionRows + "</div>" +
+        '<div class="hint" style="margin-top:10px">The DSA row ticks itself once two problems are logged below.</div>' +
+      "</section>" +
+
+      '<section class="card card--java">' +
+        '<div class="weekline">Week <b>' + week + "</b> · " + esc(data.phase) + "</div>" +
+        '<div class="card__title">' + esc(data.title) + "</div>" +
+        '<ul class="bullets">' + bullets + "</ul>" +
+        '<div style="margin-top:16px">' +
+          '<button class="btn ' + (weekDone ? "btn--done" : "") + '" data-action="week-toggle" data-week="' + week + '">' +
+            (weekDone ? "✓ Week " + week + " complete" : "Mark Week Complete") +
+          "</button>" +
+          '<div class="hint" style="margin-top:8px">' + completedWeeks + " of 52 weeks marked complete</div>" +
+        "</div>" +
+      "</section>" +
+
+      '<section class="card card--dsa">' +
+        '<div class="card__head"><div><div class="card__title"><span class="dot dot--dsa"></span>DSA Tracker</div>' +
+          '<div class="card__sub">' + esc(weekData(week).phase) + " week target: " + WEEK_TARGET + " problems</div></div>" +
+          '<span class="chip">Goal ' + TOTAL_GOAL + "</span></div>" +
+        '<div class="dsa-top"><div class="dsa-total">' + done.total + "</div>" +
+          '<div class="dsa-goal">solved of ' + TOTAL_GOAL + "</div></div>" +
+        '<div class="metrics">' +
+          '<div class="metric"><div class="metric__label">Today</div><div class="metric__value">' +
+            todayCount + ' <span>/ ' + DAILY_TARGET + '</span></div></div>' +
+          '<div class="metric"><div class="metric__label">This week</div><div class="metric__value">' +
+            weekCount + ' <span>/ ' + WEEK_TARGET + '</span></div></div>' +
+        "</div>" +
+        '<div class="bars">' +
+          '<div><div class="bars__line"><span>Today</span><b>' + todayCount + " / " + DAILY_TARGET + "</b></div>" +
+            bar(todayCount, DAILY_TARGET, "bar--dsa bar--sm") + "</div>" +
+          '<div><div class="bars__line"><span>This week</span><b>' + weekCount + " / " + WEEK_TARGET + "</b></div>" +
+            bar(weekCount, WEEK_TARGET, "bar--dsa bar--sm") + "</div>" +
+          '<div><div class="bars__line"><span>Total</span><b>' + done.total + " / " + TOTAL_GOAL + "</b></div>" +
+            bar(done.total, TOTAL_GOAL, "bar--total") + "</div>" +
+        "</div>" +
+        '<div class="grid-3" style="margin-top:16px">' +
+          '<button class="btn btn--easy" data-action="add" data-level="easy">Easy +1</button>' +
+          '<button class="btn btn--medium" data-action="add" data-level="medium">Medium +1</button>' +
+          '<button class="btn btn--hard" data-action="add" data-level="hard">Hard +1</button>' +
+        "</div>" +
+        '<div class="diff">' +
+          '<span class="pill">Easy<b>' + done.easy + "</b></span>" +
+          '<span class="pill">Medium<b>' + done.medium + "</b></span>" +
+          '<span class="pill">Hard<b>' + done.hard + "</b></span>" +
+        "</div>" +
+        '<div class="undo"><button class="btn btn--ghost btn--sm" data-action="undo">−1 undo</button></div>' +
+      "</section>" +
+
+      '<section class="card">' +
+        '<div class="card__title">Countdown</div>' +
+        '<div class="card__sub">' + (info.finished ? "All 365 days behind you"
+          : info.started ? "Day " + info.day + " of 365" : "Starts " + shortDate(start)) + "</div>" +
+        '<div class="counts">' +
+          '<div class="count"><div class="count__n">' + info.remaining + '</div><div class="count__l">days left in 365</div></div>' +
+          '<div class="count"><div class="count__n">' + (internIn > 0 ? internIn : 0) + '</div><div class="count__l">' +
+            (internIn > 0 ? "days to internship season" : "internship season is on") + "</div></div>" +
+        "</div>" +
+      "</section>" +
+
+      '<div class="foot">Everything is stored on this phone. No account, no server.</div>';
+
+    document.title = "365 · Week " + (info.started ? info.week : 0);
+  }
+
+  function renderRoadmap(today, info) {
+    const week = info.week || 1;
+
+    const cards = ROADMAP.map(function (item) {
+      const start = addDays(store.settings.startDate, (item.w - 1) * 7);
+      const solved = dsaInRange(store, start, addDays(start, 6));
+      const done = !!(store.weeks[item.w] && store.weeks[item.w].done);
+      const isOpen = openWeek === item.w;
+      const isCurrent = info.started && item.w === week;
+      const bullets = item.d.map(function (text, i) {
+        return "<li><span class=\"n\">" + (i + 1) + "</span><span>" + esc(text) + "</span></li>";
+      }).join("");
+
+      return '<article class="week ' + (isCurrent ? "is-current " : "") + (done ? "is-done " : "") +
+          (isOpen ? "is-open" : "") + '">' +
+          '<button class="week__head" data-action="open-week" data-week="' + item.w + '" aria-expanded="' + (isOpen ? "true" : "false") + '">' +
+            '<span class="week__no">' + item.w + "</span>" +
+            '<span class="week__main">' +
+              '<span class="week__title">' + esc(item.title) + "</span>" +
+              '<span class="week__phase">' + esc(item.phase) + (isCurrent ? " · current week" : "") + "</span>" +
+            "</span>" +
+            '<span class="week__count">' + solved + " / " + WEEK_TARGET + (done ? " ✓" : "") + "</span>" +
+          "</button>" +
+          '<div class="week__body">' +
+            bar(solved, WEEK_TARGET, "bar--dsa bar--sm") +
+            '<ul class="bullets">' + bullets + "</ul>" +
+            '<div class="grid-2" style="margin-top:14px">' +
+              '<button class="btn btn--sm ' + (done ? "btn--done" : "") + '" data-action="week-toggle" data-week="' + item.w + '">' +
+                (done ? "✓ Complete" : "Mark complete") + "</button>" +
+              '<button class="btn btn--sm btn--ghost" data-action="goto-week-dsa" data-week="' + item.w + '">See problems</button>' +
+            "</div>" +
+            '<div class="hint" style="margin-top:10px">Starts ' + esc(shortDate(start)) + "</div>" +
+          "</div>" +
+        "</article>";
+    }).join("");
+
+    document.getElementById("view-roadmap").innerHTML =
+      '<header class="top"><div class="top__eyebrow">52 weeks</div>' +
+        '<div class="top__date">Roadmap</div>' +
+        '<div class="top__week">' + (info.started ? "You are in week " + week : "Starts " + shortDate(store.settings.startDate)) +
+        " · tap any week to open it</div></header>" +
+      '<div class="weeks">' + cards + "</div>" +
+      '<div class="foot">Marking a week complete is your own record — nothing is graded.</div>';
+  }
+
+  function renderDsa(today, start, info) {
+    const done = dsaTotal(store);
+    const days = [];
+    for (let i = 13; i >= 0; i -= 1) {
+      const date = addDays(today, -i);
+      days.push({ date: date, count: dsaOn(store, date).total });
+    }
+    const peak = Math.max(DAILY_TARGET, Math.max.apply(null, days.map(function (d) { return d.count; })));
+
+    const chart = days.map(function (day) {
+      const height = Math.max(3, Math.round((day.count / peak) * 62));
+      const isMax = day.count > 0 && day.count === peak;
+      return '<div class="chart__col"><div class="chart__bar ' + (isMax ? "is-max" : "") +
+        '" style="height:' + height + 'px" title="' + day.count + ' on ' + day.date + '"></div>' +
+        '<div class="chart__day">' + esc(day.date.slice(8)) + "</div></div>";
+    }).join("");
+
+    const historyDates = Object.keys(store.dsa || {}).filter(function (date) {
+      return dsaOn(store, date).total > 0;
+    }).sort().reverse();
+
+    const history = historyDates.length === 0
+      ? '<div class="empty">No problems logged yet. Add your first one from Home.</div>'
+      : historyDates.slice(0, 90).map(function (date) {
+          const entry = dsaOn(store, date);
+          return '<div class="hist__row"><div><div class="hist__date">' + esc(shortDate(date)) + "</div>" +
+            '<div class="hist__meta">E ' + entry.easy + " · M " + entry.medium + " · H " + entry.hard + "</div></div>" +
+            '<div class="hist__n">' + entry.total + "</div></div>";
+        }).join("");
+
+    const weekRows = ROADMAP.map(function (item) {
+      const weekStart = addDays(store.settings.startDate, (item.w - 1) * 7);
+      const solved = dsaInRange(store, weekStart, addDays(weekStart, 6));
+      return '<div class="kv"><span>' + item.w + " · " + esc(item.title.split("—")[0].trim()) +
+        "</span><b>" + solved + " / " + WEEK_TARGET + "</b></div>";
+    }).join("");
+
+    const weeklyStart = info.started ? info.weekStart : store.settings.startDate;
+    const thisWeek = dsaInRange(store, weeklyStart, addDays(weeklyStart, 6));
+
+    document.getElementById("view-dsa").innerHTML =
+      '<header class="top"><div class="top__eyebrow">Problem log</div>' +
+        '<div class="top__date">DSA</div>' +
+        '<div class="top__week">' + (info.started ? "Week " + info.week + " · " : "") + thisWeek + " solved this week</div></header>" +
+
+      '<section class="card card--dsa"><div class="hero"><div class="hero__n">' + done.total + "</div>" +
+        '<div class="hero__l">problems solved of ' + TOTAL_GOAL + "</div></div>" +
+        '<div class="bars" style="margin-top:18px">' +
+          '<div><div class="bars__line"><span>Year goal</span><b>' + done.total + " / " + TOTAL_GOAL + "</b></div>" +
+            bar(done.total, TOTAL_GOAL, "bar--total") + "</div>" +
+          '<div><div class="bars__line"><span>This week</span><b>' + thisWeek + " / " + WEEK_TARGET + "</b></div>" +
+            bar(thisWeek, WEEK_TARGET, "bar--dsa") + "</div>" +
+        "</div>" +
+        '<div class="diff">' +
+          '<span class="pill">Easy<b>' + done.easy + "</b></span>" +
+          '<span class="pill">Medium<b>' + done.medium + "</b></span>" +
+          '<span class="pill">Hard<b>' + done.hard + "</b></span>" +
+        "</div>" +
+      "</section>" +
+
+      '<section class="card"><div class="card__title">Last 14 days</div>' +
+        '<div class="card__sub">one bar per day · tallest is ' + peak + "</div>" +
+        '<div class="chart">' + chart + "</div></section>" +
+
+      '<section class="card"><div class="card__title">History</div>' +
+        '<div class="card__sub">newest first · up to 90 days</div>' +
+        '<div class="hist">' + history + "</div></section>" +
+
+      '<section class="card"><div class="card__title">Week by week</div>' +
+        '<div class="card__sub">solved vs the ' + WEEK_TARGET + " target</div>" +
+        '<div style="margin-top:8px">' + weekRows + "</div></section>" +
+
+      '<div class="foot">Add problems from Home or here — the same numbers everywhere.</div>';
+  }
+
+  function renderSettings(today, info) {
+    const done = dsaTotal(store);
+    const storageSize = (function () {
+      try { return Math.round((localStorage.getItem(STORE_KEY) || "").length / 1024 * 10) / 10 + " KB"; }
+      catch (error) { return "unknown"; }
+    })();
+
+    document.getElementById("view-settings").innerHTML =
+      '<header class="top"><div class="top__eyebrow">Setup</div>' +
+        '<div class="top__date">Settings</div>' +
+        '<div class="top__week">Your data never leaves this device</div></header>' +
+
+      '<section class="card"><div class="card__title">Start date</div>' +
+        '<div class="card__sub">Day 1 of your 365. Default is 12 January.</div>' +
+        '<div class="field"><label for="startInput">Journey starts on</label>' +
+          '<input id="startInput" type="date" value="' + esc(store.settings.startDate) + '"></div>' +
+        '<div class="hint" style="margin-top:8px">Changing this recalculates your week, day and countdown immediately. Your history stays where it is.</div>' +
+      "</section>" +
+
+      '<section class="card"><div class="card__title">Where you are</div>' +
+        '<div class="kv"><span>Today</span><b>' + esc(shortDate(today)) + "</b></div>" +
+        '<div class="kv"><span>Week</span><b>' + (info.started ? info.week + " of 52" : "not started") + "</b></div>" +
+        '<div class="kv"><span>Day</span><b>' + (info.started ? info.day + " of 365" : "—") + "</b></div>" +
+        '<div class="kv"><span>Problems logged</span><b>' + done.total + "</b></div>" +
+        '<div class="kv"><span>Streak</span><b>' + streakOf(store, today) + " days</b></div>" +
+        '<div class="kv"><span>Storage used</span><b>' + esc(storageSize) + "</b></div>" +
+      "</section>" +
+
+      '<section class="card"><div class="card__title">Backup</div>' +
+        '<div class="card__sub">A JSON file you can keep in Drive or email to yourself.</div>' +
+        '<div class="grid-2" style="margin-top:14px">' +
+          '<button class="btn" data-action="export">Export</button>' +
+          '<button class="btn btn--ghost" data-action="import-click">Import</button>' +
+        "</div>" +
+        '<input id="importInput" type="file" accept="application/json,.json" style="display:none">' +
+        '<div class="hint" style="margin-top:10px">Import replaces everything currently stored.</div>' +
+      "</section>" +
+
+      '<section class="card"><div class="card__title">Install on your phone</div>' +
+        '<div class="card__sub">Add it to the home screen and it opens full screen, even offline.</div>' +
+        '<div style="margin-top:14px"><button class="btn btn--primary" data-action="install">Add to Home Screen</button></div>' +
+        '<div class="hint" id="installHint" style="margin-top:10px">On iPhone use Safari → Share → Add to Home Screen. On Android use Chrome\'s ⋮ menu → Install app.</div>' +
+      "</section>" +
+
+      '<section class="card"><div class="card__title">Reset</div>' +
+        '<div class="grid-2" style="margin-top:14px">' +
+          '<button class="btn btn--ghost" data-action="reset-today">Reset today</button>' +
+          '<button class="btn btn--danger" data-action="reset-all">Reset everything</button>' +
+        "</div>" +
+      "</section>" +
+
+      '<div class="foot">365 Placement Tracker · v1 · data key ' + esc(STORE_KEY) + "</div>";
+
+    const startInput = document.getElementById("startInput");
+    startInput.addEventListener("change", function () { setStartDate(startInput.value); });
+    const importInput = document.getElementById("importInput");
+    importInput.addEventListener("change", function () {
+      if (importInput.files && importInput.files[0]) { importData(importInput.files[0]); }
+    });
+  }
+
+  /* =====================================================================
+     8. Wiring
+     ===================================================================== */
+
+  document.addEventListener("click", function (event) {
+    const target = event.target.closest("[data-action], [data-tab]");
+    if (!target) { return; }
+
+    if (target.dataset.tab) {
+      activeTab = target.dataset.tab;
+      if (activeTab === "roadmap" && openWeek === null) {
+        const info = weekInfo(todayYmd(), store.settings.startDate);
+        openWeek = info.week || 1;
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      render();
+      buzz(6);
+      return;
+    }
+
+    const action = target.dataset.action;
+    if (action === "task") { toggleTask(target.dataset.key); render(); }
+    else if (action === "add") { bump(todayYmd(), target.dataset.level); render(); }
+    else if (action === "undo") {
+      if (undoOne()) { toast("One problem removed"); } else { toast("Nothing to undo"); }
+      render();
+    }
+    else if (action === "week-toggle") {
+      toggleWeek(Number(target.dataset.week));
+      render();
+    }
+    else if (action === "open-week") {
+      const week = Number(target.dataset.week);
+      openWeek = openWeek === week ? null : week;
+      render();
+    }
+    else if (action === "goto-week-dsa") {
+      activeTab = "dsa";
+      render();
+      buzz(6);
+    }
+    else if (action === "export") { exportData(); }
+    else if (action === "import-click") { document.getElementById("importInput").click(); }
+    else if (action === "reset-today") { resetToday(); render(); }
+    else if (action === "reset-all") { resetAll(); render(); }
+    else if (action === "install") { promptInstall(); }
+  });
+
+  // keyboard: space or enter on a focused row works because rows are real buttons
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") { openWeek = null; render(); }
+  });
+
+  /* ---- install prompt ---- */
+  let installEvent = null;
+  window.addEventListener("beforeinstallprompt", function (event) {
+    event.preventDefault();
+    installEvent = event;
+  });
+
+  function promptInstall() {
+    if (installEvent) {
+      installEvent.prompt();
+      installEvent = null;
+      return;
+    }
+    const hint = document.getElementById("installHint");
+    if (hint) {
+      hint.textContent = /iPhone|iPad|iPod/.test(navigator.userAgent)
+        ? "Safari: tap the Share button, scroll down, choose Add to Home Screen."
+        : "Chrome: open the ⋮ menu and choose Install app / Add to Home screen.";
+    }
+    toast("Use your browser menu to install");
+  }
+
+  window.addEventListener("appinstalled", function () { toast("Installed — open it from your home screen"); });
+
+  /* ---- daily rollover: if the app is left open past midnight, re-render ---- */
+  let renderedDay = todayYmd();
+  setInterval(function () {
+    if (todayYmd() !== renderedDay) {
+      renderedDay = todayYmd();
+      render();
+    }
+  }, 60000);
+
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && todayYmd() !== renderedDay) {
+      renderedDay = todayYmd();
+      render();
+    }
+  });
+
+  /* ---- service worker (offline) ---- */
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("./sw.js").catch(function () { /* offline is a bonus, not a requirement */ });
+    });
+  }
+
+  /* ---- test hook + first paint ---- */
+  window.__P365 = {
+    store: function () { return store; },
+    weekInfo: weekInfo,
+    weekData: weekData,
+    dsaOn: dsaOn,
+    dsaTotal: dsaTotal,
+    dsaInRange: dsaInRange,
+    streakOf: streakOf,
+    isDayComplete: isDayComplete,
+    isDsaMissionDone: isDsaMissionDone,
+    tasksOn: tasksOn,
+    todayYmd: todayYmd,
+    addDays: addDays,
+    daysBetween: daysBetween,
+    defaultStart: defaultStart,
+    internshipDate: internshipDate,
+    reload: function () { store = load(); render(); },
+    tab: function (name) { activeTab = name; render(); return activeTab; },
+    setStore: function (next) { store = normalize(next); save(); render(); }
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>

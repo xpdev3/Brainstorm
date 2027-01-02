@@ -50,11 +50,12 @@ function element(extra = {}) {
 const frame = element();
 const spec = element();
 const groups = {
-  presets: ["midnight", "porcelain", "aurora", "graphite"].map((preset) =>
+  presets: ["midnight", "obsidian", "aurora", "porcelain", "sakura"].map((preset) =>
     element({ dataset: { preset } }),
   ),
   sizes: ["square", "wide"].map((size) => element({ dataset: { size } })),
-  pages: ["clock", "detail"].map((pageName) => element({ dataset: { page: pageName } })),
+  pages: ["clock", "insight"].map((pageName) => element({ dataset: { page: pageName } })),
+  modes: ["colour", "tinted"].map((mode) => element({ dataset: { mode } })),
 };
 
 global.document = {
@@ -85,11 +86,21 @@ console.log(`loaded     ${frame.alt}  (${fields} spec fields)`);
 groups.presets[2].listeners.click();
 groups.sizes[1].listeners.click();
 groups.pages[1].listeners.click();
-if (frame.alt !== "aurora wide detail widget") {
+if (frame.alt !== "aurora wide insight widget") {
   fail(`state did not follow the clicks, frame is "${frame.alt}"`);
 }
 if (!frame.src.startsWith("data:image/png;base64,iVBOR")) {
   fail("the frame lost its image after switching");
 }
 console.log(`clicked    ${frame.alt}`);
-console.log("ok - paints on load, reacts to palette, size and page");
+
+groups.modes[1].listeners.click();
+if (frame.alt !== "aurora wide insight tinted widget") {
+  fail(`tinted mode did not switch, frame is "${frame.alt}"`);
+}
+const tintedFields = (spec.innerHTML.match(/<dt>/g) || []).length;
+if (!spec.innerHTML.includes("accented")) {
+  fail("the spec panel does not report the accented mode");
+}
+console.log(`tinted     ${frame.alt}  (${tintedFields} spec fields)`);
+console.log("ok - paints on load, reacts to palette, size, page and mode");

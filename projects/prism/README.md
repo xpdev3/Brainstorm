@@ -1,46 +1,158 @@
-# Prism — a customisable phone widget (base)
+# Prism — a widget engine that draws its own glass
 
-An interactive, customisable, premium-looking phone widget. This is the **base**: the drawing
-engine, the customisation surface, and a preview you can click through. It does not yet decide what
-the widget *does* — the behaviour, the data it shows and the final look wait for the spec.
+An interactive, customisable phone widget, drawn pixel by pixel with no graphics library. This is
+the engine plus a preview you can click through: five palettes, two sizes, two pages, and the
+monochrome version a themed home screen forces on you.
 
-![Four palettes, two sizes, two pages — rendered by the engine](preview-sheet.png)
+![Five palettes, two sizes, two pages — rendered by the engine](preview-sheet.png)
 
-Everything above came out of `src/brainstorm/prism`: four palettes across, the clock page on top,
-the detail page on the wide size underneath.
+Every frame above is real output from `src/brainstorm/prism`. Top row: the clock page. Bottom row:
+the insight page, wide.
 
 ---
 
-## What the base is
+## What changed in the premium pass
+
+The first build drew a two-stop vertical ramp, a flat 6% rim, a seven-segment clock and a 5×7 bitmap
+label. It was honest and it looked like a gradient rectangle. This pass rebuilt the surface as a
+*material* and replaced the typing:
+
+| before | now |
+| --- | --- |
+| one vertical ramp | ramp + a radial **bloom** of wallpaper colour + a faint counter-tint + a capped **sheen** |
+| flat 6% rim | **two-pixel edge**: one light line on top and left, one dark line on the bottom and right |
+| crisp gradients | **grain** at about ±3 levels, deterministic, which kills banding on OLED |
+| no depth below the card | a **short shadow** inside the transparent margin — tight enough to read as resting |
+| flat bar | sunken groove, glow under the fill, gradient fill, pill-shaped page dots |
+| 5×7 bitmap labels | a **stroke font**: glyphs as polylines drawn with round caps, so type is smooth at any size (the bitmap font is gone; it is in the history if you want it back) |
+| progress only as a bar | a **ring** with a gradient sweep, round caps and the number fitted inside it |
+| four palettes | five, each with an accent partner and a bloom colour |
+
+### Where the rules came from
+
+Design is not invented from nothing; these are the current sources the material follows.
+
+- **Apple's Liquid Glass (iOS 26, June 2025)** — specular highlights, refracting edges, and the part
+  that actually constrains a widget: when someone picks a Clear or Tinted home screen, the system
+  takes your colour away and draws its own glass. So `--accented` renders that version too, where
+  hierarchy comes from size and weight alone.
+- **Figma's glassmorphism guide** — a glass panel is a vivid backdrop, a low-opacity fill, a thin
+  light stroke and a soft shadow; the risk is always contrast, so the audit keeps measuring it.
+- **Setproduct's 2027 notes on physical light** — one light source from above, a 1px light top edge
+  and a 1px dark bottom edge (the layer most recreations skip), a sheen capped near 8–10% because 35%
+  reads as plastic, texture down at 2%, a shadow short enough to look like contact, one accent colour,
+  and depth on the frame with the data kept flat.
+- **`affaan-m/ECC` → `skills/liquid-glass-design`** (GitHub) — the WidgetKit side: accented rendering
+  mode, `widgetAccentable()`, and why the tinted version has to be designed rather than inherited.
+
+## What the engine does now
+
+### The material
+
+`Material.background()` is a pure function of the palette and a position in the card, which is what
+lets the audit subtract it:
+
+1. **Ramp** — the palette's two stops, bright at the top, so there is one light and it is above.
+2. **Bloom** — a wide ellipse of the palette's bloom colour in the upper left, up to 52% on a dark
+   palette and 30% on a light one.
+3. **Counter-tint** — the accent partner, at 16%/10%, in the lower right, so the card is not one flat
+   glow.
+4. **Sheen** — white, falling off by 62% of the height, capped at 11% (dark) and 30% (light).
+
+Then, at final resolution: `Material.edge()` walks the alpha channel and lays a light line along every
+edge that opens upward or leftward and a dark line along the ones that open downward or rightward;
+`Material.grain()` adds ±3 levels of hashed noise; `Material.shadow()` blurs the card's own alpha,
+pushes it down and composites it underneath, with the blur radius clamped by the padding so the
+outermost pixels of the frame stay transparent.
+
+### The type
+
+`Strokes` holds every glyph as polylines in a 4×6 box — `"0,6 0,1.8 2,0 4,1.8 4,6;0.6,3.9 3.4,3.9"`
+is an A. The renderer walks each polyline and draws a capsule per segment, so the same glyph is crisp
+at 9px and at 90px and the weight is a parameter rather than a second font file. Tracking is a
+parameter too: the widget sets 1.6–2.0 units, which is what makes a small label look considered
+instead of cramped.
+
+### The layout
+
+- **Clock page, square** — the seven-segment clock, the tracked date under it, a slim bar at the
+  bottom, page dots below.
+- **Clock page, wide** — clock and date in the left column, ring on the right.
+- **Insight page, square** — the ring centred with the number inside it, the label under, dots below.
+- **Insight page, wide** — label and time in the left column, dots hanging off its left edge, ring on
+  the right.
+
+The ring's number is fitted to the hole it has to fit: `62` gets a big figure, `100` gets a smaller
+one, and neither touches the stroke. There is no `%` glyph beside it — the ring *is* the percentage,
+and repeating the sign pushed the number through the stroke on the wide card.
+
+### The palettes
+
+| name | surface | accent | character |
+| --- | --- | --- | --- |
+| `midnight` | `#0A0E1C → #101A31` | `#6C8CFF → #A98BFF` | deep blue-black, electric bloom |
+| `obsidian` | `#08090C → #15171D` | `#D6DEEA → #9AA7BE` | near-black and silver, no colour to lean on |
+| `aurora` | `#04191E → #0A2B33` | `#37E3C0 → #7C6BFF` | dark teal, mint into violet |
+| `porcelain` | `#FCFAF6 → #EEE7D9` | `#C2410C → #E88B3C` | warm paper and terracotta |
+| `sakura` | `#FFF7F4 → #F3DED8` | `#D6336C → #F2A05C` | blush paper and rose |
+
+Each palette is seven colours: two ramp stops, ink, dim, accent, accent partner, bloom. Adding a look
+is still one entry in `Palette.presets()`.
+
+### The audit
+
+`Prism --verify` renders and measures 25 frames — five palettes at four sizes, plus the accented
+version of each at 320 — and exits non-zero if any line fails. It checks that the corners are
+transparent, the interior is fully opaque, the clock clears 7:1 and the labels 4.5:1 (WCAG), the
+accent clears 3:1, content stays off the edge, and — new in this pass — that the top of the card is
+measurably brighter than the bottom, because the light is supposed to come from above.
+
+```
+midnight    320x320  corners ok  solid 100.0%  card 89.8%  ink 16.0:1  label 7.0:1
+                     accent 5.6:1  inset 8.8%  content 64.9%  light 4.9  PASS
+midnight  * 320x320  corners ok  solid 100.0%  card 89.8%  ink 16.7:1  label 8.9:1
+                     accent 18.1:1  inset 8.8%  content 64.9%  light 2.8  PASS
+audit: PASS
+```
+
+`*` marks the accented (tinted home screen) rendering.
+
+---
+
+## Files
 
 | piece | what it does | file |
 | --- | --- | --- |
-| `Renderer` | draws one frame as ARGB pixels: card mask, gradient, rim, seven-segment clock, 5×7 labels, bar, page dots; 3× supersampled then averaged down | `Renderer.java` |
-| `WidgetSpec` | the customisation surface: palette, size, corner, padding, stroke weight, label scale, four switches | `WidgetSpec.java` |
-| `Palette` | five colours per look; four looks (midnight, porcelain, aurora, graphite) | `Palette.java` |
-| `Glyphs` | 5×7 bit-packed font, 66 glyphs, no font file | `Glyphs.java` |
-| `Audit` | measures the frame it just rendered: transparency, coverage, WCAG contrast, content margins | `Audit.java` |
-| `Prism` | CLI: render one frame, a contact sheet, or run the audit as a build gate | `Prism.java` |
-| `build_preview.py` | compiles, renders 16 frames, inlines them into `preview.html`, copies the audit in | `build_preview.py` |
+| `Renderer` | draws one frame: material, seven-segment clock, stroke type, ring, bar, dots; 3× supersampled then averaged down, then the edge, grain and shadow passes | `Renderer.java` |
+| `Material` | the surface: ramp, bloom, counter-tint, sheen, edge, grain, shadow | `Material.java` |
+| `Strokes` | the stroke font: 45 glyphs as polylines, tracking and weight as parameters | `Strokes.java` |
+| `Palette` | seven colours per look, five looks | `Palette.java` |
+| `WidgetSpec` | the customisation surface, plus the accented-mode palette | `WidgetSpec.java` |
+| `Audit` | measures the frame it just rendered and reports the numbers | `Audit.java` |
+| `Prism` | CLI: one frame, a contact sheet, `--describe`, or `--verify` as a build gate | `Prism.java` |
+| `build_preview.py` | compiles, renders 40 frames, inlines them into `preview.html`, copies the audit in | `build_preview.py` |
+| `check_preview_dom.js` | paints the page's own script against a stub DOM and clicks every control | `check_preview_dom.js` |
 
-No dependencies at all: no `android.graphics`, no `java.awt`, no image library. A frame is an
-`int[]`, which is what `Bitmap.createBitmap(pixels, w, h, ARGB_8888)` wants on a phone and what the
-CLI writes out as PNG through `java.util.zip.Deflater`.
+No dependencies at all: no `android.graphics`, no `java.awt`, no image library, no font file. A frame
+is an `int[]`, which is what `Bitmap.createBitmap(pixels, w, h, ARGB_8888)` wants on a phone and what
+the CLI writes out as PNG through `java.util.zip.Deflater`.
 
 ### The customisation surface
 
-| knob | range in the base | in the spec |
+| knob | range | lives in |
 | --- | --- | --- |
-| palette | 4 | `Palette` — background top/bottom, ink, dim, accent |
+| palette | 5 | `Palette` — ramp top/bottom, ink, dim, accent, accent partner, bloom |
 | size | anything; 320×320 and 320×160 shipped | `width`, `height` |
-| corner radius | 40–64 px at 320 wide | `corner` |
-| transparent margin | 8–12 px | `padding` |
-| clock weight | 0.105–0.135 of digit height | `weight` |
-| label scale | 2× the 5×7 font | `labelScale` |
+| corner radius | 40–80 px at 320 wide, clamped on wide cards | `corner` |
+| transparent margin | 10–12 px | `padding` |
+| clock weight | 0.100–0.112 of digit height | `weight` |
+| label tracking | 1.6–2.0 font units | `tracking` |
+| grain | 0–1 (0.55 shipped) | `grain` |
+| sheen | 0–1 | `sheen` |
+| shadow | 0–1 | `shadow` |
 | date / bar / dots | on or off | `showDate`, `showBar`, `showDots` |
 | pages | 1 or 2 | `pages` |
-
-Adding a look is one entry in `Palette.presets()` plus one branch in `WidgetSpec.byName()`.
+| accented mode | on or off | `accented` |
 
 ---
 
@@ -55,138 +167,46 @@ java  -cp out brainstorm.prism.Prism --preset aurora --time 09:41 --date "MON 29
 
 ```bash
 # without a JDK — this box has no javac, so the engine is compiled with the Eclipse batch compiler
-# (see "Getting a Java compiler" below)
 java -jar ecj.jar -1.8 -warn:none -d /tmp/prism/classes projects/prism/src/brainstorm/prism/*.java
 java -cp /tmp/prism/classes brainstorm.prism.Prism --verify      # build gate, exits 1 on failure
 java -cp /tmp/prism/classes brainstorm.prism.Prism --sheet sheet.png
+java -cp /tmp/prism/classes brainstorm.prism.Prism --describe --preset porcelain --size 320x160
 ```
 
-`--help` lists every flag. `--verify` audits four presets at four sizes and prints the numbers
-below; `--sheet` writes the contact sheet at the top of this file.
+`--help` lists every flag. `--describe` prints the resolved numbers for one look, and the preview page
+pipes that output into its spec panel — so the page cannot drift from the engine that drew it.
 
 ### The preview page
 
-`preview.html` is generated, self-contained (PNG data URIs, no network — the workspace viewer's
-iframe has none) and lets you switch palette, size and page. Rebuild it with:
+`preview.html` is generated, self-contained (PNG data URIs, no network — the workspace viewer's iframe
+has none) and lets you switch palette, size, page and mode. Rebuild it with:
 
 ```bash
 export JAVA=/path/to/java ECJ=/path/to/ecj.jar
-python3 projects/prism/build_preview.py        # 16 frames + sheet + preview.html
+python3 projects/prism/build_preview.py        # 40 frames + sheet + preview.html
 ```
 
 The builder compiles the engine, renders every combination, writes `assets/*.png`, and refuses to
 write the page unless `--verify` passes, the embedded JSON parses, the inline script parses under
-`node --check`, and `check_preview_dom.js` can paint the page and switch all three controls against
-a stub DOM.
+`node --check`, and `check_preview_dom.js` can paint the page and switch all four controls against a
+stub DOM.
+
+It is also published at `/prism/` on the live site by `site/build_site.py`.
 
 ---
 
-## Verification
+## Honest limits
 
-Measured, on this machine, with the engine above:
-
-```
-midnight   320x320  corners ok    solid 100.0%  card 85.8%  ink 15.1:1  label 5.6:1  accent 5.0:1  inset 11.3%  content 61.0%  PASS
-porcelain  320x320  corners ok    solid 100.0%  card 86.1%  ink 15.3:1  label 5.4:1  accent 4.0:1  inset 11.3%  content 61.0%  PASS
-aurora     320x320  corners ok    solid 100.0%  card 87.0%  ink 12.7:1  label 6.3:1  accent 6.4:1  inset 11.2%  content 61.2%  PASS
-graphite   320x320  corners ok    solid 100.0%  card 84.3%  ink 14.8:1  label 5.3:1  accent 9.2:1  inset 11.1%  content 61.1%  PASS
-midnight   320x160  corners ok    solid 100.0%  card 77.8%  ink 15.1:1  label 5.6:1  accent 5.0:1  inset 23.6%  content 52.1%  PASS
-porcelain  320x160  corners ok    solid 100.0%  card 78.4%  ink 15.3:1  label 5.4:1  accent 4.0:1  inset 23.6%  content 52.1%  PASS
-aurora     320x160  corners ok    solid 100.0%  card 79.0%  ink 12.7:1  label 6.3:1  accent 6.4:1  inset 22.9%  content 53.5%  PASS
-graphite   320x160  corners ok    solid 100.0%  card 76.1%  ink 14.8:1  label 5.3:1  accent 9.2:1  inset 23.5%  content 52.2%  PASS
-midnight   240x240  corners ok    solid 100.0%  card 85.0%  ink 15.1:1  label 5.6:1  accent 5.0:1  inset 11.6%  content 62.1%  PASS
-porcelain  240x240  corners ok    solid 100.0%  card 85.3%  ink 15.3:1  label 5.4:1  accent 4.0:1  inset 11.6%  content 62.1%  PASS
-aurora     240x240  corners ok    solid 100.0%  card 87.0%  ink 12.7:1  label 6.3:1  accent 6.4:1  inset 11.4%  content 62.3%  PASS
-graphite   240x240  corners ok    solid 100.0%  card 84.4%  ink 14.8:1  label 5.3:1  accent 9.2:1  inset 11.7%  content 62.2%  PASS
-midnight   160x160  corners ok    solid 100.0%  card 85.9%  ink 15.1:1  label 5.6:1  accent 5.0:1  inset 12.7%  content 63.3%  PASS
-porcelain  160x160  corners ok    solid 100.0%  card 86.2%  ink 15.3:1  label 5.4:1  accent 4.0:1  inset 12.7%  content 63.3%  PASS
-aurora     160x160  corners ok    solid 100.0%  card 87.1%  ink 12.7:1  label 6.3:1  accent 6.4:1  inset 12.5%  content 63.8%  PASS
-graphite   160x160  corners ok    solid 100.0%  card 84.4%  ink 14.8:1  label 5.3:1  accent 9.2:1  inset 12.2%  content 64.2%  PASS
-audit: PASS
-```
-
-What each column means, and what would fail it:
-
-| column | meaning | gate |
-| --- | --- | --- |
-| `corners` | alpha at the four extreme pixels | must be 0 — the card is inset by `padding` and rounded |
-| `solid` | share of the card's interior (two px in) that is fully opaque | must be 1.000; partial alpha is only legal on the rim |
-| `card` | share of the frame the card covers | reported, not gated |
-| `ink` | clock colour vs the card's mid-gradient | ≥ 7:1 |
-| `label` | `dim` vs mid-gradient — the date, the inactive dot | ≥ 4.5:1 (WCAG AA body text) |
-| `accent` | `accent` vs the card's lower edge, where the bar sits | ≥ 3:1 |
-| `inset` | tightest gap between content and the card edge, as a share of card height | ≥ 1% |
-| `content` | vertical span of everything drawn | reported, not gated |
-
-Two palettes failed this the first time they were measured — porcelain's label was 3.2:1 and
-graphite's 4.4:1 — and both `dim` colours were darkened until they passed. That is the point of the
-audit: it caught a real legibility problem that a screenshot looked fine with.
-
-The page builder adds its own checks: no external URLs anywhere in `preview.html`, all 16 frames
-present, every embedded PNG decodes with the width and height the engine was asked for, and the last
-audit line must read `audit: PASS`.
-
-```console
-$ node projects/prism/check_preview_dom.js
-loaded     midnight square clock widget  (6 spec fields)
-clicked    aurora wide detail widget
-ok - paints on load, reacts to palette, size and page
-```
-
-**Not done here:** I could not open `preview.html` in a real browser — this sandbox has no Chromium
-and the Playwright download is blocked — so the page is checked by parsing it and by running its
-script against a stub DOM, not by looking at it. Layout and CSS are therefore unverified; the frames
-inside it are the engine's own output and were inspected directly.
-
----
-
-## What is deliberately not decided
-
-The base stops before behaviour, because that is the part that needs your spec:
-
-- **what the clock page shows besides the time** — the bar is wired to `--progress 0..100` and
-  nothing else, so it can be battery, steps, a countdown, anything;
-- **what the second page is** — right now it draws the date large and the time small as a
-  placeholder that proves two pages exist;
-- **what a tap does** — page cycling exists in the renderer (`pages`, `page`) but nothing feeds it;
-- **the real look** — four palettes are a starting point, not a design.
-
-## The Android question
-
-A real home-screen widget means an `AppWidgetProvider` plus `RemoteViews`, which is far more
-restricted than an activity: you cannot draw on a `RemoteViews` canvas, so the usual route is to
-render with this `Renderer` to a `Bitmap` and set it as the view's image. That part is
-straightforward — `Renderer` already outputs exactly the `int[]` that `Bitmap.createBitmap` takes.
-
-What is **not** possible here is an installable APK. This box has no dexer — D8, R8, dx, dex2jar and
-bundletool all fail to install from the registries reachable from here, and `tools/apk`'s route is
-"build the dex, then verify it". So the Android wiring can be written and reviewed but not built or
-installed from this environment. Say the word and I will write it as source with the packaging plan
-spelled out, with no claim that an APK exists until one actually does.
-
-## Getting a Java compiler
-
-There is no `javac` in this sandbox and no JDK on PyPI (only `jdk4py`, which is a JRE). The working
-route — used for every number above — is the Eclipse batch compiler that ships inside the VS Code
-Java language server on npm:
-
-```bash
-curl -sO https://registry.npmjs.org/@vscjava/java-language-server/-/java-language-server-0.1.2.tgz
-tar xzf java-language-server-0.1.2.tgz --wildcards \
-    "package/server/plugins/org.eclipse.jdt.core.compiler.batch*.jar"
-java -jar package/server/plugins/org.eclipse.jdt.core.compiler.batch_*.jar -version
-# Eclipse Compiler for Java(TM) v20260224-0835, 3.45.0
-```
-
-3.3 MB, self-contained, compiles to Java 8 bytecode. Do not re-hunt for a dexer on this basis: this
-jar produces `.class` files, not `.dex`.
-
-## Layout
-
-```
-projects/prism/src/brainstorm/prism/   the engine (6 classes, no dependencies)
-projects/prism/preview.html            generated: the interactive board
-projects/prism/preview-sheet.png       generated: the contact sheet above
-projects/prism/assets/                 generated: 16 frames, one per preset × size × page
-projects/prism/build_preview.py        compiles, renders, inlines, checks
-```
+- **Not an APK.** There is still no dexer in this environment, so the Android side (an
+  `AppWidgetProvider` feeding a `Bitmap` from `Renderer`) is a plan, not a build. No installability
+  is claimed.
+- **No real glass.** A widget bitmap has no backdrop to blur, so "glass" here means the optical
+  *effects* of glass — bloom, sheen, edge, grain — not a refractive material. Real Liquid Glass
+  refracts because the system composites it live; that is not something an offline PNG can do.
+- **The tinted mode is an approximation.** `--accented` reproduces the *constraint* (no colour, no
+  background, hierarchy from weight and size), not Apple's actual rendering.
+- **Grain is per device pixel.** At 320 wide it is one pixel of noise; when a launcher scales the
+  bitmap the grain scales with it. That is deliberate (it is doing the job of dithering), but it is
+  not resolution-independent.
+- **Not screenshotted on a device.** The frames are the engine's own output and the audit measures
+  them, but nothing here has run on a phone.

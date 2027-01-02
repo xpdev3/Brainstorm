@@ -3,6 +3,53 @@
 All notable changes to this repository. Versions follow semver; the APK's `versionName` matches the
 release tag, and `versionCode` increments by one per shipped build.
 
+## Unreleased — Prism 2: the material pass
+
+The widget engine stopped being a gradient rectangle. Same zero-dependency engine, same
+`int[]`-of-ARGB contract; the surface, the type and the layouts were rebuilt, and the audit grew a
+check that the light actually comes from above.
+
+### Added
+- **`Material`** — the surface as a pure function of palette and position: vertical ramp, a radial
+  bloom of wallpaper colour (52% dark / 30% light), an accent-partner counter-tint in the lower
+  right, and a sheen capped at 11%/30%. Then, at final resolution: a two-pixel edge (light on top and
+  left, dark on bottom and right), deterministic ±3-level grain, and a shadow that blurs the card's
+  own alpha and stays inside the transparent margin.
+- **`Strokes`** — a stroke font: 45 glyphs as polylines in a 4×6 box, drawn as round-capped capsules,
+  so type is smooth at any size and weight and tracking are parameters. Replaces the 5×7 bitmap for
+  every label the widget draws.
+- **A ring** with a gradient sweep, round caps, and the number fitted to the hole it has to fit —
+  `62` large, `100` smaller, neither touching the stroke. Wide cards and the insight page carry it.
+- **Five palettes** with an accent partner and a bloom colour each: midnight, obsidian, aurora,
+  porcelain, sakura. `obsidian` is the monochrome test — no colour to lean on.
+- **Accented mode** (`--accented`): the monochrome rendering a Clear or Tinted home screen forces on
+  a widget, with its own palette and its own audit lines.
+- **`--describe`** prints the resolved geometry for one look; the preview page pipes it into its spec
+  panel, so the page can no longer drift from the engine that drew it.
+- **Two new audit fields** — `light` (top band luminance minus bottom band luminance, must exceed 1.5)
+  and `content` — and five accented frames in `--verify`, so the gate is now 25 measurements.
+
+### Changed
+- **`--verify` covers 25 frames** (5 palettes × 4 sizes + 5 accented), all passing: ink 14.4–17.3:1,
+  labels 5.1–8.9:1, accents 3.6–18.1:1, corners transparent, interior 100% solid.
+- **Preview rebuilt** — 40 frames (5 palettes × 2 sizes × 2 pages × 2 modes), a fourth control for
+  the tinted mode, swatches for all seven palette colours, and the spec table filled from
+  `--describe`. `check_preview_dom.js` now clicks palette, size, page and mode.
+- **`Glyphs` removed** — the 5×7 bitmap font had no callers left once the stroke font landed, so it
+  went rather than sitting in the tree as dead code.
+- **Seven-segment clock fixed**: the vertical halves met with a one-thickness gap, which cut a visible
+  seam through every `0`; they now meet at the middle.
+- **Published at `/prism/`** by `site/build_site.py`, so the preview is viewable on a phone.
+
+### Notes
+- **The design rules are sourced, not invented**: Apple's Liquid Glass (June 2025) for one light and
+  the accented-mode constraint, Figma's glassmorphism guide for the light stroke / soft shadow /
+  contrast risk, and notes on physical light in UI for the 1px light top edge, 1px dark bottom edge,
+  sub-10% sheen and 2% texture. Links are in `projects/prism/README.md`.
+- **Still not an APK.** No dexer here; the Android `AppWidgetProvider` remains a plan.
+- **No real glass.** A widget bitmap has no backdrop to refract, so the material reproduces the optics
+  (bloom, sheen, edge, grain) and the accented mode reproduces the constraint, not Apple's composite.
+
 ## Unreleased — 365 Placement Tracker
 
 A study tracker for the year between 5th-semester exams and placement season: 52 weeks, a daily

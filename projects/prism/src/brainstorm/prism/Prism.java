@@ -14,6 +14,7 @@ import java.util.zip.Deflater;
  *   java brainstorm.prism.Prism --preset aurora --time 09:41 --date "MON 29 DEC" --progress 62 \
  *                               --out out.png
  *   java brainstorm.prism.Prism --sheet sheet.png
+ *   java brainstorm.prism.Prism --verify
  * </pre>
  *
  * <p>Pure JDK: {@code java.util.zip.Deflater} writes the PNG, so there is no image library and no
@@ -21,23 +22,38 @@ import java.util.zip.Deflater;
  */
 public final class Prism {
 
-    private static final String USAGE = ""
-            + "usage: Prism [options]\n"
-            + "  --preset NAME     midnight | porcelain | aurora | graphite (default midnight)\n"
-            + "  --size WxH        widget size in px (default 320x320)\n"
-            + "  --time HH:MM      clock text (default 09:41)\n"
-            + "  --date TEXT       label under the clock (default \"MON 29 DEC\")\n"
-            + "  --progress N      0..100 for the bar (default 62)\n"
-            + "  --page N          page to draw, 0 = clock, 1 = detail (default 0)\n"
-            + "  --no-date         hide the date label\n"
-            + "  --no-bar          hide the progress bar\n"
-            + "  --no-dots         hide the page dots\n"
-            + "  --out FILE.png    write one widget\n"
-            + "  --sheet FILE.png  write every preset at two sizes\n"
-            + "  --list            print the preset names\n"
-            + "  --verify          audit every preset at four sizes (exit 1 on failure)\n";
-
     private Prism() {
+    }
+
+    private static String usage() {
+        StringBuilder names = new StringBuilder();
+        for (String name : WidgetSpec.presetNames()) {
+            if (names.length() > 0) {
+                names.append(" | ");
+            }
+            names.append(name);
+        }
+        return ""
+                + "usage: Prism [options]\n"
+                + "  --preset NAME     " + names + " (default midnight)\n"
+                + "  --size WxH        widget size in px (default 320x320)\n"
+                + "  --time HH:MM      clock text (default 09:41)\n"
+                + "  --date TEXT       label under the clock (default \"MON 29 DEC\")\n"
+                + "  --progress N      0..100 for the ring and the bar (default 62)\n"
+                + "  --page N          page to draw, 0 = clock, 1 = insight (default 0)\n"
+                + "  --tracking X      label letter-spacing in font units (default: preset's)\n"
+                + "  --grain X         0..1 surface grain (default 0.55)\n"
+                + "  --accented        draw the monochrome tinted-home-screen version\n"
+                + "  --no-date         hide the date label\n"
+                + "  --no-bar          hide the progress bar\n"
+                + "  --no-dots         hide the page dots\n"
+                + "  --no-shadow       hide the short drop shadow\n"
+                + "  --no-sheen        hide the glass highlight\n"
+                + "  --describe        print this preset's numbers and exit\n"
+                + "  --out FILE.png    write one widget\n"
+                + "  --sheet FILE.png  write every preset at two sizes\n"
+                + "  --list            print the preset names\n"
+                + "  --verify          audit every preset at four sizes (exit 1 on failure)\n";
     }
 
     public static void main(String[] args) throws IOException {
@@ -51,9 +67,12 @@ public final class Prism {
         boolean showDate = true;
         boolean showBar = true;
         boolean showDots = true;
+        boolean describe = false;
         String out = null;
         String sheet = null;
 
+        // read the flags that only adjust a spec first, so --describe reports the real numbers
+        WidgetSpec spec = WidgetSpec.byName(preset, width, height);
         for (int i = 0; i < args.length; i++) {
             String arg = args[i];
             if (arg.equals("--list")) {
@@ -63,10 +82,12 @@ public final class Prism {
                 return;
             } else if (arg.equals("--preset")) {
                 preset = args[++i];
+                spec = WidgetSpec.byName(preset, width, height);
             } else if (arg.equals("--size")) {
                 String[] parts = args[++i].toLowerCase().split("x");
                 width = Integer.parseInt(parts[0].trim());
                 height = Integer.parseInt(parts[1].trim());
+                spec = WidgetSpec.byName(preset, width, height);
             } else if (arg.equals("--time")) {
                 time = args[++i];
             } else if (arg.equals("--date")) {
@@ -75,12 +96,24 @@ public final class Prism {
                 progress = Integer.parseInt(args[++i]);
             } else if (arg.equals("--page")) {
                 page = Integer.parseInt(args[++i]);
+            } else if (arg.equals("--tracking")) {
+                spec.tracking = Double.parseDouble(args[++i]);
+            } else if (arg.equals("--grain")) {
+                spec.grain = Double.parseDouble(args[++i]);
+            } else if (arg.equals("--accented")) {
+                spec.accented = true;
             } else if (arg.equals("--no-date")) {
                 showDate = false;
             } else if (arg.equals("--no-bar")) {
                 showBar = false;
             } else if (arg.equals("--no-dots")) {
                 showDots = false;
+            } else if (arg.equals("--no-shadow")) {
+                spec.shadow = 0;
+            } else if (arg.equals("--no-sheen")) {
+                spec.sheen = 0;
+            } else if (arg.equals("--describe")) {
+                describe = true;
             } else if (arg.equals("--out")) {
                 out = args[++i];
             } else if (arg.equals("--sheet")) {
@@ -89,33 +122,67 @@ public final class Prism {
                 verify();
                 System.exit(0);
             } else if (arg.equals("--help") || arg.equals("-h")) {
-                System.out.print(USAGE);
+                System.out.print(usage());
                 return;
             } else {
-                System.err.print("unknown option " + arg + "\n" + USAGE);
+                System.err.print("unknown option " + arg + "\n" + usage());
                 System.exit(2);
             }
         }
+        spec.showDate = showDate;
+        spec.showBar = showBar;
+        spec.showDots = showDots;
 
+        if (describe) {
+            System.out.println(describe(spec));
+            return;
+        }
         if (sheet != null) {
             Frame frame = contactSheet(time, date, progress);
             write(sheet, frame);
             System.out.println("wrote " + sheet + "  " + frame.width + "x" + frame.height);
         }
         if (out != null) {
-            WidgetSpec spec = WidgetSpec.byName(preset, width, height);
-            spec.showDate = showDate;
-            spec.showBar = showBar;
-            spec.showDots = showDots;
-            Frame frame = new Frame(new Renderer().render(spec, time, date, progress, page),
-                    width, height);
+            Frame frame = new Frame(
+                    new Renderer().render(spec, time, date, progress, page), width, height);
             write(out, frame);
             System.out.println("wrote " + out + "  " + width + "x" + height + "  " + preset
-                    + "  page " + page);
+                    + (spec.accented ? " (accented)" : "") + "  page " + page);
         }
         if (sheet == null && out == null) {
-            System.out.print(USAGE);
+            System.out.print(usage());
         }
+    }
+
+    // -- describe -------------------------------------------------------------
+
+    /**
+     * The resolved numbers behind one look, as {@code key=value} lines.
+     *
+     * <p>The preview page parses this instead of keeping its own copy of the geometry, so the page
+     * cannot drift away from the engine it is showing.</p>
+     */
+    private static String describe(WidgetSpec spec) {
+        Palette palette = spec.effectivePalette();
+        StringBuilder text = new StringBuilder();
+        text.append("size=").append(spec.width).append(" x ").append(spec.height).append('\n');
+        text.append("corner=").append(spec.corner).append(" px\n");
+        text.append("padding=").append(spec.padding).append(" px\n");
+        text.append("weight=").append(String.format("%.3f", spec.weight))
+                .append(" of digit height\n");
+        text.append("tracking=").append(String.format("%.2f", spec.tracking))
+                .append(" font units\n");
+        text.append("grain=").append(String.format("%.2f", spec.grain)).append('\n');
+        text.append("sheen=").append(String.format("%.2f", spec.sheen)).append('\n');
+        text.append("shadow=").append(String.format("%.2f", spec.shadow)).append('\n');
+        text.append("mode=").append(spec.accented ? "accented (mono)" : "full colour").append('\n');
+        text.append("palette=").append(palette.name).append(" ")
+                .append(palette.hex(palette.backgroundTop)).append(" -> ")
+                .append(palette.hex(palette.backgroundBottom)).append('\n');
+        text.append("accent=").append(palette.hex(palette.accent)).append(" -> ")
+                .append(palette.hex(palette.accent2)).append('\n');
+        text.append("bloom=").append(palette.hex(palette.bloom)).append('\n');
+        return text.toString();
     }
 
     // -- audit ----------------------------------------------------------------
@@ -123,7 +190,9 @@ public final class Prism {
     /**
      * Renders every preset at four sizes through {@link Audit} and prints the measurements.
      *
-     * <p>Exit code is 0 only when every line passes, so this is usable as a build gate.</p>
+     * <p>Exit code is 0 only when every line passes, so this is usable as a build gate. The second
+     * block repeats the 320 square in accented mode: a widget that only works in full colour is half
+     * a widget.</p>
      */
     private static void verify() {
         int[][] sizes = {{320, 320}, {320, 160}, {240, 240}, {160, 160}};
@@ -136,6 +205,13 @@ public final class Prism {
                 ok = ok && report.passes();
             }
         }
+        for (String name : names) {
+            WidgetSpec accented = WidgetSpec.byName(name, 320, 320);
+            accented.accented = true;
+            Audit.Report report = Audit.of(accented);
+            System.out.println(report.line());
+            ok = ok && report.passes();
+        }
         System.out.println(ok ? "audit: PASS" : "audit: FAIL");
         if (!ok) {
             System.exit(1);
@@ -145,7 +221,7 @@ public final class Prism {
     // -- contact sheet --------------------------------------------------------
 
     /**
-     * Every preset, twice: the clock page square on top, the detail page wide underneath.
+     * Every preset, twice: the clock page square on top, the insight page wide underneath.
      *
      * <p>Top row answers "what does it look like", bottom row answers "is there a second page".</p>
      */
@@ -153,18 +229,17 @@ public final class Prism {
         String[] names = WidgetSpec.presetNames();
         int cell = 320;
         int wide = 160;
-        int margin = 44;
-        int gap = 40;
-        int labelGap = 30;
+        int margin = 48;
+        int gap = 36;
+        int labelGap = 44;
 
         int width = margin * 2 + names.length * cell + (names.length - 1) * gap;
         int height = margin * 2 + labelGap + cell + gap + labelGap + wide;
 
         int[] px = new int[width * height];
         for (int y = 0; y < height; y++) {
-            // gentle vertical wash so the sheet itself looks like a wallpaper
-            px[y * width + 0] = 0;
-            int row = Renderer.lerp(0x14151A, 0x0A0B0E, (double) y / height);
+            // a wallpaper-ish wash, so the sheet reads as a home screen rather than a spec sheet
+            int row = Renderer.lerp(0x14151A, 0x08090C, (double) y / height);
             for (int x = 0; x < width; x++) {
                 px[y * width + x] = 0xFF000000 | row;
             }
@@ -179,12 +254,11 @@ public final class Prism {
                     renderer.render(square, time, date, progress, 0), cell, cell);
 
             WidgetSpec wideSpec = WidgetSpec.byName(names[i], cell, wide);
-            wideSpec.pages = 2;
             blit(px, width, height, x, margin + labelGap + cell + gap + labelGap,
                     renderer.render(wideSpec, time, date, progress, 1), cell, wide);
 
-            drawLabel(px, width, height, names[i].toUpperCase(), x, margin - 6, cell, 2,
-                    0xB9C0CF);
+            int[] caption = Renderer.caption(names[i].toUpperCase(), cell, 22, 9.5, 2.6, 0xB9C0CF);
+            blit(px, width, height, x, margin - 4, caption, cell, 22);
         }
         return new Frame(px, width, height);
     }
@@ -199,41 +273,6 @@ public final class Prism {
             this.pixels = pixels;
             this.width = width;
             this.height = height;
-        }
-    }
-
-    private static void drawLabel(int[] px, int width, int height, String text, int cx, int y,
-                                  int cellWidth, int pixel, int colour) {
-        int textWidth = Glyphs.textWidth(text) * pixel;
-        int x = cx + (cellWidth - textWidth) / 2;
-        blitText(px, width, height, text, x, y, pixel, colour);
-    }
-
-    static void blitText(int[] px, int width, int height, String text, int x, int y, int pixel,
-                         int colour) {
-        int cursor = x;
-        for (int i = 0; i < text.length(); i++) {
-            byte[] glyph = Glyphs.glyph(text.charAt(i));
-            if (glyph != null) {
-                for (int row = 0; row < glyph.length; row++) {
-                    for (int col = 0; col < Glyphs.WIDTH; col++) {
-                        if ((glyph[row] & (1 << (Glyphs.WIDTH - 1 - col))) != 0) {
-                            fillRect(px, width, height, cursor + col * pixel, y + row * pixel,
-                                    pixel, pixel, colour);
-                        }
-                    }
-                }
-            }
-            cursor += (Glyphs.WIDTH + 1) * pixel;
-        }
-    }
-
-    private static void fillRect(int[] px, int width, int height, int x, int y, int w, int h,
-                                 int colour) {
-        for (int yy = Math.max(0, y); yy < Math.min(height, y + h); yy++) {
-            for (int xx = Math.max(0, x); xx < Math.min(width, x + w); xx++) {
-                px[yy * width + xx] = 0xFF000000 | colour;
-            }
         }
     }
 

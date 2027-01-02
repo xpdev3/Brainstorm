@@ -407,7 +407,8 @@ python3 tools/apk/build_apk.py --out dist/tiltsecret-1.3.1.apk</pre>
      Full documentation, deep dives and release artifacts: <a href="{DRIVE_URL}">the Drive vault</a></p>
   <p>TiltSecret and ChirpDrop — two experiments in doing hard things with nothing but core Java.</p>
   <p>Also here: <a href="placement365/">365 Placement Tracker</a> — a year of placement prep, installable
-     from your phone's browser.</p>
+     from your phone's browser — and <a href="prism/">Prism</a>, a widget engine that draws its own
+     glass, five palettes at a time.</p>
 </div></footer>
 </body>
 </html>
@@ -417,6 +418,7 @@ python3 tools/apk/build_apk.py --out dist/tiltsecret-1.3.1.apk</pre>
     print("wrote %s (%.0f KB)" % (out, out.stat().st_size / 1024))
 
     publish_app()
+    publish_prism()
 
 
 def publish_app():
@@ -443,6 +445,22 @@ def publish_app():
     total = sum(path.stat().st_size for path in target.rglob("*") if path.is_file())
     print("wrote %s/ (%d files, %.0f KB)" % (target.relative_to(ROOT), len(list(target.rglob("*"))) - 1,
                                              total / 1024))
+
+
+def publish_prism():
+    """Copy the Prism preview into docs/prism so the widget engine is viewable on the live site.
+
+    The preview is one self-contained HTML file with its frames inlined as data URIs, so publishing
+    is a copy — and there is nothing for the page to fetch.
+    """
+    source = ROOT / "projects" / "prism" / "preview.html"
+    if not source.exists():
+        raise SystemExit("missing projects/prism/preview.html — run projects/prism/build_preview.py")
+    target = DOCS / "prism"
+    target.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, target / "index.html")
+    size = (target / "index.html").stat().st_size
+    print("wrote %s/index.html (%.0f KB)" % (target.relative_to(ROOT), size / 1024))
 
 
 if __name__ == "__main__":

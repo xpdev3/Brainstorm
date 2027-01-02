@@ -9,7 +9,7 @@
  */
 "use strict";
 
-const CACHE = "placement365-v1";
+const CACHE = "placement365-v2";
 const SHELL = [
   "./",
   "./index.html",

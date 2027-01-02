@@ -24,6 +24,29 @@ phone app, so it is a PWA that installs to the home screen and runs offline.
   found one real bug on the first run: the tab bar highlighted the tab but never switched the visible
   view, so every screen stayed hidden behind Home.
 
+### Changed — the premium pass
+- **Redesigned, same behaviour.** Every screen was rebuilt around design tokens: a near-black
+  `#080D18` base lit by three soft radial accents, a 5%-opacity SVG grain over the top, and glassy
+  cards that carry their own accent wash (`--accent`/`--accent-rgb`) — amber for the week's focus,
+  mint for DSA, blue for daily tasks, violet for counts and backups. The first-pass stylesheet was
+  replaced wholesale by a ~600-line one built from about thirty tokens.
+- **Home now leads with a ring.** The date is set large, with a 96px SVG ring beside it showing how
+  much of the year has passed (gradient stroke, `stroke-dashoffset` transition). The mission rows got
+  icon tiles, a second line of context, and a real 26px check that fills with its row's accent.
+  The DSA card leads with a 56px tabular total, two metric tiles, three labelled meters, three
+  accent-coded steppers and a three-way difficulty pill row.
+- **Roadmap is phase-grouped.** Eighteen phase headings ("Exam Phase · Weeks 1–6") hold the 52 week
+  cards. The current week gets an amber number tile and a glow, done weeks go mint, and opening a
+  week reveals its meter and its two buttons with the same motion the cards use.
+- **Motion, but not much.** Cards rise in 10px with a 50ms stagger, only when the tab changes —
+  tapping a row re-renders in place and never replays it. A DSA add pops the total by 7%. Everything
+  is switched off under `prefers-reduced-motion`.
+- **Readability fixes found while re-testing.** `--dim` was lifted from `#68769A` to `#7F8DB0`
+  (4.8:1 on card backgrounds, for 11.5px meta text), the hero date is `clamp()`ed so "29 December"
+  and the ring still fit a 320px phone, and `color-scheme: dark` gives the date picker a dark face.
+- **Still 69 checks passing**, unchanged, after the rewrite — the suite reads `.row`, `[data-key]`,
+  `[data-action]`, `.tab` and `#views`, and all of those hooks were kept.
+
 ### Notes
 - **No backend, on purpose.** One `localStorage` key (`placement365.v1`) holds settings, per-day
   tasks, per-day DSA counts and week completions. Export/Import is the backup path.

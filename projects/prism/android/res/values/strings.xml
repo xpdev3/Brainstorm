@@ -3,4 +3,6 @@
     <string name="app_name">Prism</string>
     <string name="widget_label">Prism clock</string>
     <string name="widget_hint">Tap the card to change its theme.</string>
+    <string name="year_widget_label">Prism year</string>
+    <string name="year_hint">How much of the year has gone, and which week of the plan it is.</string>
 </resources>

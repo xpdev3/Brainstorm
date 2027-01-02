@@ -3,6 +3,56 @@
 All notable changes to this repository. Versions follow semver; the APK's `versionName` matches the
 release tag, and `versionCode` increments by one per shipped build.
 
+## Unreleased — Prism 1.1.0: the year, and five palettes that finally show
+
+The screenshot that started this release showed 1.0.1 doing two wrong things at once. It opened on a
+clock and a picker — no plan, no year, no tasks, nothing about the thing it exists for — and its
+palette row drew a single white chip where five swatches should be. Both were real; neither could
+have been caught by any check in this repository.
+
+### Added
+- **The tracker, in the app.** `Roadmap` is the 365 project's 52-week plan as data — phase, title and
+  three deliverables per week, 156 deliverables in all — carrying a comment that says where it came
+  from. `Plan` turns a date into the plan's units: day of the year, share of the year, and the
+  *plan's* week rather than the ISO one (which puts 30 December in week 1 of the next year).
+  `Store` keeps one record per day (`date,problems,tasks`) in a single `SharedPreferences` string,
+  with the same four bits the web app uses and the same day-complete rule: two problems (or the
+  tick) plus learn, revise and GitHub.
+- **Three pages instead of one.** *Tracker* opens first: the year, day 2 of 365, the share gone, this
+  week's card with its three deliverables, four tappable tasks, the DSA count against 500 and the
+  streak. *Year* lists all 52 weeks grouped by phase with the current one marked. *Widget* is the
+  old picker, with three previews and a pin button per card.
+- **A second widget.** `YearWidgetProvider` is the same provider with `page()` overridden: the
+  renderer's insight page shows the share of the year in the ring, the year, and the plan's week.
+  Both cards share one minute alarm, cancelled only when the last card of either kind is removed.
+- **Ticks redraw the home screen.** `PrismWidgetProvider.refreshAll()` now covers both providers and
+  is called from the tracker, so the numbers in the app and on the card are the same numbers.
+
+### Fixed
+- **The palette row.** `Palette` stores colours as `0xRRGGBB` — no alpha, which is what the renderer
+  wants. `GradientDrawable.setColor()` read that missing top byte as *transparent*, so four of the
+  five chips were invisible and only the selected one's white ring was left: one white chip. The new
+  `ChipView` puts the byte back (`0xFF000000 | colour`), draws the swatch with `Paint`, and the name
+  sits under each one.
+
+### Verified
+- `apksigner verify`: **Verifies**, v2 + v3, `CN=Prism`; 197 277 B, sha256 `2f2a0c8b…abfe`,
+  `versionCode` 3, `versionName` 1.1.0, minSdk 26 / target 34.
+- `manifest_check.py`: **3 components** — `PrismActivity`, `PrismWidgetProvider`,
+  `YearWidgetProvider` — all defined in the dex, activity reachable from MAIN/LAUNCHER. 34 classes in
+  the dex, 110 `android/…` members all listed, 88 referenced classes all present in `android.jar`.
+- `tools/apk/verify/check_tracker.py` (**new**): 51 assertions on the app's own sources with fake
+  `SharedPreferences` — leap day, the 53rd week clamped to 52, year percentage at both ends of 2027,
+  streaks that end yesterday when today is unfinished, counters that never go negative, and a corrupt
+  record that is skipped without losing the rest of the year.
+- `tools/apk/verify/check_roadmap.py` (**new**): parses the web page's `ROADMAP` and compares it with
+  `Roadmap.java` cell by cell — 260 cells, exact. Doctoring one deliverable on the page makes it exit
+  1 with the diff.
+- Second opinion from `apktool` 2.4.1: both receivers decode with their actions and their
+  `appwidget-provider` meta-data, and both preview PNGs are in the package.
+- Honest gap: no layout pass in this sandbox has measured a single one of these views. The arithmetic
+  is checked and the cards are the engine's audited frames; the spacing is the next screenshot's job.
+
 ## Unreleased — Prism 1.0.1: the crash on launch
 
 1.0.0 installed and then died the moment its icon was tapped, and its widget could not be placed.

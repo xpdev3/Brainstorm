@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The year card: the insight page of the renderer, at whatever box the launcher reports. Same
+  resizable range as the clock, because it is the same renderer re-laying the same design out.
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="110dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="70dp"
+    android:minResizeHeight="70dp"
+    android:maxResizeWidth="360dp"
+    android:maxResizeHeight="360dp"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen"
+    android:updatePeriodMillis="0"
+    android:initialLayout="@layout/prism_widget"
+    android:previewImage="@drawable/year_preview"
+    android:description="@string/year_hint" />

@@ -53,8 +53,8 @@ APP_ID = "brainstorm.prism"
 KEYSTORE = ROOT / "tools" / "apk" / "prism.p12"
 KEY_ALIAS = "prism"
 KEY_PASS = "prism"
-VERSION = "1.0.1"
-VERSION_CODE = 2
+VERSION = "1.1.0"
+VERSION_CODE = 3
 MIN_API = 26
 TARGET_API = 34
 

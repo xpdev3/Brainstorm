@@ -4,7 +4,7 @@ An interactive, customisable phone widget, drawn pixel by pixel with no graphics
 the engine plus a preview you can click through: five palettes, two sizes, two pages, and the
 monochrome version a themed home screen forces on you.
 
-**It is also an app now:** `android/prism-1.1.0.apk` (193 KB, Android 8+) puts the card on the home
+**It is also an app now:** `android/prism-1.1.1.apk` (193 KB, Android 8+) puts the card on the home
 screen as a real `AppWidgetProvider` — the same `Renderer`, drawing on the phone every minute — and
 carries the year with it: the 52-week plan, this week's three deliverables, today's four tasks, the
 DSA count and the streak. The clock is no longer the whole app.
@@ -126,7 +126,7 @@ audit: PASS
 
 ## On a phone
 
-`prism-1.1.0.apk` is not a screenshot of this page. The widget calls the same `Renderer.render()`,
+`prism-1.1.1.apk` is not a screenshot of this page. The widget calls the same `Renderer.render()`,
 gets the same `int[]`, and hands it to `Bitmap.createBitmap` — which is the one call the engine was
 written for. Everything else in the app is plumbing.
 
@@ -144,6 +144,13 @@ written for. Everything else in the app is plumbing.
 | `res/layout/prism_widget.xml` | one `ImageView`, `fitXY` — a widget is one bitmap, so there is no layout to get wrong |
 | `res/xml/prism_widget_info.xml`, `prism_year_info.xml` | resizable in both directions, `updatePeriodMillis="0"` |
 
+**A tap never draws.** The renderer supersamples 3× and averages down, so a 640 px card costs about
+400 ms on a desktop JVM — and 1.1.0 drew two widget cards plus three previews *inside the click
+handler*, which is a second of frozen UI for one tick. Now a tap only repaints text; the cards are
+pushed to a single background thread 150 ms later (so a burst of taps is one redraw), and the
+previews are rendered there too and handed to their `ImageView`s with a generation counter, so a
+palette tapped twice quickly cannot end up showing the first one.
+
 **The clock ticks because of an alarm, not because of `updatePeriodMillis`.** The platform's widget
 period is measured in hours; an inexact repeating 60-second alarm is the cheapest thing that behaves
 like a clock — the system batches it, no permission is involved, and `onDisabled` cancels it so an
@@ -160,8 +167,11 @@ Built with the repository's own toolchain, no Gradle:
 
 ```bash
 python3 tools/apk/fetch_toolchain.py                  # d8, aapt2, apksigner, ECJ, android.jar
-python3 tools/apk/build_prism_apk.py --out projects/prism/android/prism-1.1.0.apk
+python3 tools/apk/build_prism_apk.py --out projects/prism/android/prism-1.1.1.apk
 python3 tools/apk/verify/check_tracker.py             # 51 assertions, no phone needed
+python3 tools/apk/verify/check_roadmap.py             # the APK's 52 weeks vs the web page's
+python3 tools/apk/verify/check_work.py                # a tap never renders on the UI thread
+python3 tools/apk/verify/bench_render.py              # frame timings; the tap budget
 ```
 
 Adb-free install: copy the APK to the phone and open it (the app signs with `tools/apk/prism.p12`,
@@ -212,7 +222,7 @@ opens first.
 | `check_preview_dom.js` | paints the page's own script against a stub DOM and clicks every control | `check_preview_dom.js` |
 | `PrismWidgetProvider`, `YearWidgetProvider`, `PrismFrame`, `PrismActivity`, `Settings` | the Android app: two widgets, the frame pump, three pages, one preference | `android/src/brainstorm/prism/android/` |
 | `Roadmap`, `Plan`, `Store` | the year: the 52-week plan, the calendar maths, the day records | `android/src/brainstorm/prism/android/` |
-| `prism-1.1.0.apk` | the signed release artifact the site serves | `android/prism-1.1.0.apk` |
+| `prism-1.1.1.apk` | the signed release artifact the site serves | `android/prism-1.1.1.apk` |
 
 No dependencies at all: no `android.graphics`, no `java.awt`, no image library, no font file. A frame
 is an `int[]`, which is what `Bitmap.createBitmap(pixels, w, h, ARGB_8888)` wants on a phone and what
@@ -289,6 +299,10 @@ It is also published at `/prism/` on the live site by `site/build_site.py`.
   here. The palette row is the specific lesson: it compiled, it ran, and it drew one chip, because a
   colour without an alpha byte is legal and invisible. Expect the first run on the phone to be the
   real test of spacing.
+- **1.1.0 was code that ran and was still wrong.** It shipped a tracker that worked and a tap that
+  took a second, because rendering lived in the click handler. The numbers were measurable the whole
+  time (`bench_render.py`); nobody measured them until the app was on a phone. 1.1.1 is the same
+  features with the drawing moved off the UI thread, and `check_work.py` holds that line.
 - **Still unverified on a device:** whether the minute alarm survives aggressive battery management,
   how the card looks behind an OEM launcher's own blur, and the exact bitmap memory of the two
   previews on a low-RAM phone.

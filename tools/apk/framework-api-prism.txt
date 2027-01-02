@@ -61,6 +61,7 @@ Landroid/graphics/drawable/GradientDrawable;->setShape(I)V
 Landroid/graphics/drawable/GradientDrawable;->setStroke(II)V
 Landroid/os/Bundle;->getInt(Ljava/lang/String;I)I
 Landroid/os/Handler;-><init>()V
+Landroid/os/Handler;->post(Ljava/lang/Runnable;)Z
 Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
 Landroid/os/Handler;->removeCallbacks(Ljava/lang/Runnable;)V
 Landroid/text/format/DateFormat;->is24HourFormat(Landroid/content/Context;)Z
@@ -109,6 +110,5 @@ Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
 Landroid/widget/TextView;->setTextColor(I)V
 Landroid/widget/TextView;->setTextSize(IF)V
 Landroid/widget/TextView;->setTypeface(Landroid/graphics/Typeface;)V
-Landroid/widget/TextView;->setWidth(I)V
 Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
 Landroid/widget/Toast;->show()V

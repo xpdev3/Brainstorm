@@ -4,7 +4,7 @@ An interactive, customisable phone widget, drawn pixel by pixel with no graphics
 the engine plus a preview you can click through: five palettes, two sizes, two pages, and the
 monochrome version a themed home screen forces on you.
 
-**It is also an app now:** `android/prism-1.0.0.apk` (105 KB, Android 8+) puts the card on the home
+**It is also an app now:** `android/prism-1.0.1.apk` (105 KB, Android 8+) puts the card on the home
 screen as a real `AppWidgetProvider` — the same `Renderer`, drawing on the phone every minute.
 
 ![Five palettes, two sizes, two pages — rendered by the engine](preview-sheet.png)
@@ -124,7 +124,7 @@ audit: PASS
 
 ## On a phone
 
-`prism-1.0.0.apk` is not a screenshot of this page. The widget calls the same `Renderer.render()`,
+`prism-1.0.1.apk` is not a screenshot of this page. The widget calls the same `Renderer.render()`,
 gets the same `int[]`, and hands it to `Bitmap.createBitmap` — which is the one call the engine was
 written for. Everything else in the app is plumbing.
 
@@ -153,7 +153,7 @@ Built with the repository's own toolchain, no Gradle:
 
 ```bash
 python3 tools/apk/fetch_toolchain.py                  # d8, aapt2, apksigner, ECJ, android.jar
-python3 tools/apk/build_prism_apk.py --out projects/prism/android/prism-1.0.0.apk
+python3 tools/apk/build_prism_apk.py --out projects/prism/android/prism-1.0.1.apk
 ```
 
 Adb-free install: copy the APK to the phone and open it (the picker signs with `tools/apk/prism.p12`,
@@ -175,7 +175,7 @@ so updates install over the previous build).
 | `build_preview.py` | compiles, renders 40 frames, inlines them into `preview.html`, copies the audit in | `build_preview.py` |
 | `check_preview_dom.js` | paints the page's own script against a stub DOM and clicks every control | `check_preview_dom.js` |
 | `PrismWidgetProvider`, `PrismFrame`, `PrismActivity`, `Settings` | the Android app: widget, frame pump, picker, one preference | `android/src/brainstorm/prism/android/` |
-| `prism-1.0.0.apk` | the signed release artifact the site serves | `android/prism-1.0.0.apk` |
+| `prism-1.0.1.apk` | the signed release artifact the site serves | `android/prism-1.0.1.apk` |
 
 No dependencies at all: no `android.graphics`, no `java.awt`, no image library, no font file. A frame
 is an `int[]`, which is what `Bitmap.createBitmap(pixels, w, h, ARGB_8888)` wants on a phone and what
@@ -241,10 +241,14 @@ It is also published at `/prism/` on the live site by `site/build_site.py`.
 
 ## Honest limits
 
-- **It is an APK, but nothing here has run on a phone.** The package is signed (v2 + v3, `CN=Prism`),
-  its manifest and resource table are aapt2's, its dex passes this repository's verifier, and every
-  framework member it touches is listed. That is a strong build, not a device test: no launcher, no
-  Doze window and no OEM skin was involved in producing it.
+- **1.0.0 was the proof.** It installed and crashed on launch: the manifest named `.PrismActivity`,
+  which resolves to `brainstorm.prism.PrismActivity`, while the class is `brainstorm.prism.android.
+  PrismActivity`. Every check in this repository passed, because none of them compared the two files
+  — that is now `tools/apk/manifest_check.py`, and it runs in both builds. 1.0.1 is the same app with
+  fully qualified names; beyond that, no launcher, Doze window or OEM skin has been involved.
+- **Still unverified on a device:** whether the minute alarm survives aggressive battery management,
+  how the card looks behind an OEM launcher's own blur, and the exact bitmap memory of the two
+  previews on a low-RAM phone.
 - **No real glass.** A widget bitmap has no backdrop to blur, so "glass" here means the optical
   *effects* of glass — bloom, sheen, edge, grain — not a refractive material. Real Liquid Glass
   refracts because the system composites it live; that is not something an offline PNG can do.

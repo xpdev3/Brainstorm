@@ -277,8 +277,8 @@ def build_html(frames: dict[tuple[str, str, str, str], pathlib.Path], specs: dic
      computed as pixels.</p>
   <span class="badge">five palettes &middot; material pass &middot; audited</span>
   <div class="install">
-    <a class="apk" href="prism-1.0.0.apk">Download the APK</a>
-    <span>1.0.0 &middot; 105 KB &middot; Android 8 and later &middot; the same renderer, drawing the
+    <a class="apk" href="prism-1.0.1.apk">Download the APK</a>
+    <span>1.0.1 &middot; 105 KB &middot; Android 8 and later &middot; the same renderer, drawing the
       card on your home screen every minute</span>
   </div>
 </header>

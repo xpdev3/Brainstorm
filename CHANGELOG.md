@@ -3,6 +3,40 @@
 All notable changes to this repository. Versions follow semver; the APK's `versionName` matches the
 release tag, and `versionCode` increments by one per shipped build.
 
+## Unreleased — Prism 1.0.1: the crash on launch
+
+1.0.0 installed and then died the moment its icon was tapped, and its widget could not be placed.
+The manifest said
+
+```xml
+<activity android:name=".PrismActivity" />
+```
+
+with `package="brainstorm.prism"`, while the class was `brainstorm.prism.android.PrismActivity`. A
+leading dot is not "somewhere under my package", it is *the package attribute, verbatim* — so the
+launcher asked for `brainstorm.prism.PrismActivity`, which never existed. Nothing in the build could
+see it: aapt2 compiles names without resolving them, apksigner only signs, the framework audit only
+looks at `android/…` members, and the dex verifier only looks inside methods. The two files simply
+disagreed.
+
+### Fixed
+- **Both components are named fully qualified** in the manifest, so the names in the APK are the
+  names in the dex.
+- **`tools/apk/manifest_check.py`** — a new gate, wired into both builds: it resolves every
+  `android:name` the way the platform does (`".Foo"` → `package.Foo`), fails if the dex does not
+  define it, walks the superclass chain so a component that is not an `Activity`/`BroadcastReceiver`
+  fails too, and fails if no activity answers `MAIN`/`LAUNCHER`. `dexref.py` grew `superclass()` to
+  make the chain walkable. Run against 1.0.0's manifest it reports both missing components.
+- **`TIME_SET` and `TIMEZONE_CHANGED` are in the receiver's filter.** `onReceive` handled them and
+  the README promised them, but a manifest-declared receiver only hears what its filter asks for, so
+  a manual clock change or a flight did not repaint the card until the next minute.
+
+### Notes
+- **Same code, same design, same 105 KB** — 107 014 B, sha256 `aace1d38…dd70`, `versionCode` 2,
+  v2 + v3 under `CN=Prism`. The only thing that changed is what the package claims about itself.
+- **The lesson is in the build now**, in the same spirit as `framework-api.txt`: this class of bug is
+  only visible when two files are compared, so the build compares them.
+
 ## Unreleased — Prism 1.0.0: the widget is an app
 
 Prism stopped being a preview. `prism-1.0.0.apk` is a real home-screen widget: the same renderer,

@@ -54,8 +54,8 @@ is the compiler and `keytool` is never needed), and `androguard` is installed in
 
 ```bash
 python3 tools/apk/fetch_toolchain.py
-python3 tools/apk/build_prism_apk.py                      # -> dist/prism-1.0.1.apk
-python3 tools/apk/build_prism_apk.py --out projects/prism/android/prism-1.0.1.apk   # the release
+python3 tools/apk/build_prism_apk.py                      # -> dist/prism-1.1.0.apk
+python3 tools/apk/build_prism_apk.py --out projects/prism/android/prism-1.1.0.apk   # the release
 ```
 
 Prism is the one that needed the whole pipeline rather than the dex-only one, because a widget
@@ -125,6 +125,22 @@ has a habit of being subtly wrong — so `tools/apk/verify/` runs two checks: a 
 the shape of Android's (which is what 1.3.0 failed on a phone) and an interpreter that compares
 70 560 colours against the ECJ-compiled Java class (which found three inverted comparisons in the
 first draft of the smali). Run both before packaging; see `tools/apk/verify/README.md`.
+
+### Prism's two checks, both phone-free
+
+```bash
+python3 tools/apk/verify/check_tracker.py    # 51 assertions: the year's arithmetic
+python3 tools/apk/verify/check_roadmap.py    # 260 cells: the APK's plan == the web page's plan
+```
+
+`check_tracker.py` compiles `Plan`, `Roadmap` and `Store` with ECJ against two in-memory stand-ins for
+`android.content.Context` / `SharedPreferences`, then asserts the things a year page is allowed to get
+wrong: the leap day, a 53rd week that has to clamp to 52, a percentage at both ends of the calendar, a
+streak that ends yesterday while today is still unfinished, counters that floor at zero, and a corrupt
+day record that must not take the rest of the year with it. `check_roadmap.py` parses `ROADMAP` out of
+`projects/placement365/index.html` — string-aware, because the titles have apostrophes in them — and
+compares it with `Roadmap.java` cell by cell; one re-worded deliverable on the page is a failing build
+until the APK is rebuilt.
 
 The build prints every command it runs, so a failing step is never a mystery.
 

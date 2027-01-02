@@ -32,7 +32,7 @@ Usage (needs aapt2 + apksigner on PATH or via env):
 
     python3 tools/apk/package_apk.py --dex build/apk/dex/classes.dex --out dist/tiltsecret-1.2.3.apk
     python3 tools/apk/package_apk.py --manifest M --res R --link-only --gen build/gen --out build/linked.apk
-    python3 tools/apk/package_apk.py --linked build/linked.apk --dex X --out dist/prism-1.0.1.apk
+    python3 tools/apk/package_apk.py --linked build/linked.apk --dex X --out dist/prism-1.1.0.apk
 """
 
 import argparse

@@ -15,7 +15,7 @@ import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PRISM_APK = "prism-1.0.1.apk"
+PRISM_APK = "prism-1.1.0.apk"
 DOCS = ROOT / "docs"
 MEDIA = ROOT / "media"
 
@@ -409,7 +409,8 @@ python3 tools/apk/build_apk.py --out dist/tiltsecret-1.3.1.apk</pre>
   <p>TiltSecret and ChirpDrop — two experiments in doing hard things with nothing but core Java.</p>
   <p>Also here: <a href="placement365/">365 Placement Tracker</a> — a year of placement prep, installable
      from your phone's browser — and <a href="prism/">Prism</a>, a widget engine that draws its own
-     glass, five palettes at a time.</p>
+     glass, five palettes at a time, which since 1.1.0 carries that same year on your home screen:
+     the clock card and a second card for how much of the year has gone.</p>
 </div></footer>
 </body>
 </html>

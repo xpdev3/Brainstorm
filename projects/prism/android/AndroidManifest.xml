@@ -1,15 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Prism — the glass clock widget, as an app.
+  Prism — the glass clock widget, and the year, as an app.
 
-  Two components only: the widget provider draws the card the engine renders, and one activity is
-  the theme picker and the preview. There is no service, no background work beyond a one-minute
-  alarm that redraws the clock, and no network permission: the widget is a clock, not a feed.
+  Three components: the clock provider and the year provider draw the two cards the engine renders,
+  and one activity is the tracker, the roadmap and the theme picker. There is no service, no
+  background work beyond a one-minute alarm that redraws the cards, and no network permission: the
+  plan lives in the APK, and nothing about the year leaves the phone.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="brainstorm.prism"
-    android:versionCode="2"
-    android:versionName="1.0.1">
+    android:versionCode="3"
+    android:versionName="1.1.0">
 
     <!--
       Fully qualified, and not by taste. ".PrismActivity" would resolve against the package attribute
@@ -52,6 +53,24 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/prism_widget_info" />
+        </receiver>
+
+        <!--
+          The same provider, pointed at the renderer's other page: the share of the year gone in the
+          ring, the year, and the plan's week. Both cards share one minute alarm.
+        -->
+        <receiver
+            android:name="brainstorm.prism.android.YearWidgetProvider"
+            android:label="@string/year_widget_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/prism_year_info" />
         </receiver>
     </application>
 </manifest>

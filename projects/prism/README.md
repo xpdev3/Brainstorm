@@ -4,8 +4,10 @@ An interactive, customisable phone widget, drawn pixel by pixel with no graphics
 the engine plus a preview you can click through: five palettes, two sizes, two pages, and the
 monochrome version a themed home screen forces on you.
 
-**It is also an app now:** `android/prism-1.0.1.apk` (105 KB, Android 8+) puts the card on the home
-screen as a real `AppWidgetProvider` — the same `Renderer`, drawing on the phone every minute.
+**It is also an app now:** `android/prism-1.1.0.apk` (193 KB, Android 8+) puts the card on the home
+screen as a real `AppWidgetProvider` — the same `Renderer`, drawing on the phone every minute — and
+carries the year with it: the 52-week plan, this week's three deliverables, today's four tasks, the
+DSA count and the streak. The clock is no longer the whole app.
 
 ![Five palettes, two sizes, two pages — rendered by the engine](preview-sheet.png)
 
@@ -124,18 +126,23 @@ audit: PASS
 
 ## On a phone
 
-`prism-1.0.1.apk` is not a screenshot of this page. The widget calls the same `Renderer.render()`,
+`prism-1.1.0.apk` is not a screenshot of this page. The widget calls the same `Renderer.render()`,
 gets the same `int[]`, and hands it to `Bitmap.createBitmap` — which is the one call the engine was
 written for. Everything else in the app is plumbing.
 
 | piece | what it does |
 | --- | --- |
-| `PrismWidgetProvider` | an `AppWidgetProvider`: for each card, reads the launcher's box, renders, pushes a `RemoteViews`, and taps open the picker |
-| `PrismFrame` | time → frame. Honours the system 12/24-hour setting, labels the date `MON 29 DEC`, and passes *how much of the day has gone* as the ring's number, so the ring means something on a device with no data source |
-| `PrismActivity` | the picker: a 2×2 and a 4×2 preview at the real aspect ratios, five palette chips, and `requestPinAppWidget` |
+| `PrismWidgetProvider` | an `AppWidgetProvider`: for each card, reads the launcher's box, renders, pushes a `RemoteViews`, and taps open the app. Also owns the shared minute alarm and `refreshAll()`, which the tracker calls after every tick |
+| `YearWidgetProvider` | the same provider, `page()` overridden: the year card instead of the clock. Two receivers, one alarm |
+| `PrismFrame` | the two cards. The clock honours the system 12/24-hour setting and labels the date `MON 29 DEC`; the year card asks `Plan` for the share of the year and the week. Both are one render call |
+| `PrismActivity` | three pages: **Tracker** (year, this week, today's tasks, DSA, streak), **Year** (all 52 weeks by phase, this week marked), **Widget** (five palettes, three previews, the pin) |
+| `Roadmap` | the plan itself: 52 rows of phase, title and three deliverables, ported from the 365 tracker's `ROADMAP` — no calculation, so the web page and the app cannot disagree |
+| `Plan` | calendar arithmetic: day of year, share of the year, *the plan's* week (not ISO), `previous()` for the streak walk |
+| `Store` | the day records: `date,problems,tasks` per day in one `SharedPreferences` string; the same four bits the web app uses (`dsa`, `learn`, `revise`, `github`) and the same day-complete rule |
+| `Bar`, `ChipView`, `TickView` | three small views drawn from `Paint` — a progress bar, an opaque palette swatch, a tick box. No drawables anywhere |
 | `Settings` | one `SharedPreferences` string: which palette every Prism card wears |
-| `res/layout/prism_widget.xml` | one `ImageView`, `fitXY` — the widget is one bitmap, so there is no layout to get wrong |
-| `res/xml/prism_widget_info.xml` | resizable in both directions, `updatePeriodMillis="0"` |
+| `res/layout/prism_widget.xml` | one `ImageView`, `fitXY` — a widget is one bitmap, so there is no layout to get wrong |
+| `res/xml/prism_widget_info.xml`, `prism_year_info.xml` | resizable in both directions, `updatePeriodMillis="0"` |
 
 **The clock ticks because of an alarm, not because of `updatePeriodMillis`.** The platform's widget
 period is measured in hours; an inexact repeating 60-second alarm is the cheapest thing that behaves
@@ -153,11 +160,40 @@ Built with the repository's own toolchain, no Gradle:
 
 ```bash
 python3 tools/apk/fetch_toolchain.py                  # d8, aapt2, apksigner, ECJ, android.jar
-python3 tools/apk/build_prism_apk.py --out projects/prism/android/prism-1.0.1.apk
+python3 tools/apk/build_prism_apk.py --out projects/prism/android/prism-1.1.0.apk
+python3 tools/apk/verify/check_tracker.py             # 51 assertions, no phone needed
 ```
 
-Adb-free install: copy the APK to the phone and open it (the picker signs with `tools/apk/prism.p12`,
+Adb-free install: copy the APK to the phone and open it (the app signs with `tools/apk/prism.p12`,
 so updates install over the previous build).
+
+### The year, in the app
+
+1.0.1 opened on a picker with a clock on it, and the year — the thing the plan is actually about —
+was only in `projects/placement365`, in a browser. 1.1.0 moves the plan into the package:
+
+| from the web app | into the APK | and now |
+| --- | --- | --- |
+| `ROADMAP`, 52 weeks × 3 deliverables | `Roadmap.WEEKS` | the Tracker page's "this week" card and the whole Year page, grouped by phase |
+| `WEEK_TARGET`, `JOURNEY_DAYS` | `Plan` / `Roadmap.weeks()` | "WEEK 1 OF 52", day 2 of 365, the share of the year in the ring |
+| `DAILY_TARGET = 2` | `Store.DSA_MISSION` | the DSA counter, its 500-problem bar, and the tick that satisfies it |
+| `tasks.dsa/learn/revise/github` | `Store`'s four bits | four tappable rows; a tick redraws the home-screen cards immediately |
+| `isDayComplete` | `Store.complete` | what the streak counts |
+
+The web app is still the place the plan is *written*; the APK is a copy of it that works on a phone
+with no network. Both use the same rule, so a day completed in one is a day completed in the other —
+they are separate stores, and this README says so rather than pretending they sync.
+
+### Two bugs this release exists to fix
+
+**The palette row drew one chip.** `Palette`'s colours are `0xRRGGBB` — no alpha, because a renderer
+wants them that way. `GradientDrawable.setColor()` read the missing top byte as *transparent*, so all
+four unselected chips were invisible and only the selected one's white ring showed. The fix is
+`0xFF000000 | palette.accent` in `ChipView`, plus the palette names under the swatches, which makes
+"one white chip" impossible to ship again.
+
+**The app had no year in it.** Covered above: `Roadmap`, `Plan`, `Store`, and a tracker page that
+opens first.
 
 ---
 
@@ -174,8 +210,9 @@ so updates install over the previous build).
 | `Prism` | CLI: one frame, a contact sheet, `--describe`, or `--verify` as a build gate | `Prism.java` |
 | `build_preview.py` | compiles, renders 40 frames, inlines them into `preview.html`, copies the audit in | `build_preview.py` |
 | `check_preview_dom.js` | paints the page's own script against a stub DOM and clicks every control | `check_preview_dom.js` |
-| `PrismWidgetProvider`, `PrismFrame`, `PrismActivity`, `Settings` | the Android app: widget, frame pump, picker, one preference | `android/src/brainstorm/prism/android/` |
-| `prism-1.0.1.apk` | the signed release artifact the site serves | `android/prism-1.0.1.apk` |
+| `PrismWidgetProvider`, `YearWidgetProvider`, `PrismFrame`, `PrismActivity`, `Settings` | the Android app: two widgets, the frame pump, three pages, one preference | `android/src/brainstorm/prism/android/` |
+| `Roadmap`, `Plan`, `Store` | the year: the 52-week plan, the calendar maths, the day records | `android/src/brainstorm/prism/android/` |
+| `prism-1.1.0.apk` | the signed release artifact the site serves | `android/prism-1.1.0.apk` |
 
 No dependencies at all: no `android.graphics`, no `java.awt`, no image library, no font file. A frame
 is an `int[]`, which is what `Bitmap.createBitmap(pixels, w, h, ARGB_8888)` wants on a phone and what
@@ -246,6 +283,12 @@ It is also published at `/prism/` on the live site by `site/build_site.py`.
   PrismActivity`. Every check in this repository passed, because none of them compared the two files
   — that is now `tools/apk/manifest_check.py`, and it runs in both builds. 1.0.1 is the same app with
   fully qualified names; beyond that, no launcher, Doze window or OEM skin has been involved.
+- **1.1.0's UI is reasoned, not observed.** The tracker's arithmetic is checked on the JVM
+  (`tools/apk/verify/check_tracker.py`, 51 assertions, fake `SharedPreferences`) and the cards are the
+  engine's own audited frames, but no view in `PrismActivity` has been measured by a real layout pass
+  here. The palette row is the specific lesson: it compiled, it ran, and it drew one chip, because a
+  colour without an alpha byte is legal and invisible. Expect the first run on the phone to be the
+  real test of spacing.
 - **Still unverified on a device:** whether the minute alarm survives aggressive battery management,
   how the card looks behind an OEM launcher's own blur, and the exact bitmap memory of the two
   previews on a low-RAM phone.
@@ -258,4 +301,5 @@ It is also published at `/prism/` on the live site by `site/build_site.py`.
   bitmap the grain scales with it. That is deliberate (it is doing the job of dithering), but it is
   not resolution-independent.
 - **Not screenshotted on a device.** The frames are the engine's own output and the audit measures
-  them, but nothing here has run on a phone.
+  them; what has been seen on a phone is 1.0.1's picker (one clock, one chip). 1.1.0 is the build
+  that answers that screenshot, and the next screenshot decides whether the answers fit.

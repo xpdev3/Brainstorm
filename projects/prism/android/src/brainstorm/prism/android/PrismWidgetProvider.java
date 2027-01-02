@@ -25,6 +25,12 @@ import brainstorm.prism.R;
  * <p>The render itself is the same {@link PrismFrame} the app's preview uses, at the box the
  * launcher reports — so resizing a Prism widget is not a zoom, it is a re-layout: the square card
  * grows its digits, the wide one moves the ring to the right column.</p>
+ *
+ * <p>There are two widgets and one provider, subclassed: this class draws the clock, and
+ * {@link YearWidgetProvider} only overrides {@link #page()} so the year card is the same code with
+ * the renderer pointed at its other page. Both share one alarm — two alarms ticking every minute
+ * would double the wake-ups for the same picture — and the alarm is cancelled only when the last
+ * card of either kind leaves the home screen.</p>
  */
 public class PrismWidgetProvider extends AppWidgetProvider {
 
@@ -34,10 +40,15 @@ public class PrismWidgetProvider extends AppWidgetProvider {
     private static final long TICK_MS = 60L * 1000L;
     private static final int DEFAULT_DP = 110;
 
+    /** Which page of the renderer this provider draws. The year card overrides it. */
+    int page() {
+        return PrismFrame.CLOCK;
+    }
+
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         for (int id : ids) {
-            refresh(context, manager, id);
+            refresh(context, manager, id, page());
         }
         schedule(context);
     }
@@ -45,7 +56,7 @@ public class PrismWidgetProvider extends AppWidgetProvider {
     @Override
     public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int id,
                                           Bundle options) {
-        refresh(context, manager, id);
+        refresh(context, manager, id, page());
     }
 
     @Override
@@ -55,7 +66,7 @@ public class PrismWidgetProvider extends AppWidgetProvider {
 
     @Override
     public void onDisabled(Context context) {
-        cancel(context);
+        cancelIfIdle(context);
     }
 
     @Override
@@ -69,21 +80,26 @@ public class PrismWidgetProvider extends AppWidgetProvider {
         }
     }
 
-    /** Redraws every Prism card on the home screen — used by the theme picker too. */
+    /** Redraws every Prism card on the home screen — used by the app's tick marks and theme row. */
     static void refreshAll(Context context) {
+        refreshAll(context, PrismWidgetProvider.class, PrismFrame.CLOCK);
+        refreshAll(context, YearWidgetProvider.class, PrismFrame.YEAR);
+    }
+
+    static void refreshAll(Context context, Class<?> provider, int page) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
-        int[] ids = manager.getAppWidgetIds(new ComponentName(context, PrismWidgetProvider.class));
+        int[] ids = manager.getAppWidgetIds(new ComponentName(context, provider));
         for (int id : ids) {
-            refresh(context, manager, id);
+            refresh(context, manager, id, page);
         }
     }
 
-    private static void refresh(Context context, AppWidgetManager manager, int id) {
+    private static void refresh(Context context, AppWidgetManager manager, int id, int page) {
         Bundle options = manager.getAppWidgetOptions(id);
         int widthDp = dp(options, AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
         int heightDp = dp(options, AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT);
 
-        Bitmap card = PrismFrame.widget(context, widthDp, heightDp);
+        Bitmap card = PrismFrame.widget(context, widthDp, heightDp, page);
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.prism_widget);
         views.setImageViewBitmap(R.id.prism_card, card);
         views.setOnClickPendingIntent(R.id.prism_card, open(context));
@@ -107,6 +123,19 @@ public class PrismWidgetProvider extends AppWidgetProvider {
         intent.setAction(ACTION_TICK);
         return PendingIntent.getBroadcast(context, 0, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /** Cancels the shared minute tick, but only when neither widget has a card left. */
+    static void cancelIfIdle(Context context) {
+        if (count(context, PrismWidgetProvider.class) + count(context, YearWidgetProvider.class)
+                == 0) {
+            cancel(context);
+        }
+    }
+
+    private static int count(Context context, Class<?> provider) {
+        return AppWidgetManager.getInstance(context)
+                .getAppWidgetIds(new ComponentName(context, provider)).length;
     }
 
     private static void schedule(Context context) {

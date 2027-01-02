@@ -24,6 +24,17 @@ account, no network calls after the first load.
 Nothing else is required. No frameworks, no build step, no CDN — the page makes zero network
 requests, which is what makes it work offline and on a locked-down phone.
 
+## The look, in one paragraph
+
+Dark, but not flat: the page sits on `#080D18` with three soft radial lights behind it and a 5%
+grain on top, so on an OLED phone it reads as depth rather than black. Everything is built from
+tokens at the top of `index.html` (`--bg`, `--text`, `--muted`, `--dim`, four accents, three radii,
+two shadows, one easing curve) — change them there and the whole app follows. Each card carries an
+accent that matches its job: amber for the week's focus, mint for DSA, blue for daily tasks, violet
+for counts and backups. Numbers are tabular everywhere, so they stop jittering as they count up.
+Motion is two gestures only — cards rising when you change tab, and a 7% pop when a problem is
+logged — and both stop entirely if the phone asks for reduced motion.
+
 ## What is on each screen
 
 **Home** — today's date, streak chip, week progress; Today's Mission (4 tasks, the DSA one ticks

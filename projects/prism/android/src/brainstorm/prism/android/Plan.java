@@ -13,7 +13,19 @@ import java.util.Calendar;
  */
 final class Plan {
 
+    private static final String[] WEEKDAY =
+            {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
+    private static final String[] MONTH =
+            {"JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
+
     private Plan() {
+    }
+
+    /** "SAT 2 JAN" — the date label the cards were drawn with. Pure, so the tests can reach it. */
+    static String label(Calendar now) {
+        return WEEKDAY[now.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY]
+                + " " + now.get(Calendar.DAY_OF_MONTH)
+                + " " + MONTH[now.get(Calendar.MONTH)];
     }
 
     static int year(Calendar now) {
@@ -43,6 +55,17 @@ final class Plan {
     static int yearPercent(Calendar now) {
         int days = daysInYear(year(now));
         return Math.round((dayOfYear(now) - 1) * 100f / days);
+    }
+
+    /**
+     * 1..100, the share of the plan's 52 weeks that has gone.
+     *
+     * The year card's ring used to show the share of the *calendar* year, which is honest and reads
+     * as a bug on 2 January: a zero in a ring looks like a broken card. The plan is 52 weeks, so this
+     * is the number the card is actually about, and it is never 0 once week 1 has begun.
+     */
+    static int planPercent(Calendar now) {
+        return Math.max(1, Math.round(weekOf(now) * 100f / Roadmap.weeks()));
     }
 
     /** 1..52 — the plan's week, clamped so a 53rd week still reads the last row. */

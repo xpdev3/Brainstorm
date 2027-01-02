@@ -1,17 +1,17 @@
 package brainstorm.prism.android;
 
 /**
- * The second widget: the year, not the minute.
+ * The legacy year entry.
  *
- * <p>Same provider, different page — {@link PrismWidgetProvider} already knows how to find its
- * cards, rasterise a frame and keep the alarm alive; all this adds is which page of the renderer to
- * draw. The card shows the share of the year gone in the ring, the year under it and the plan's
- * week beneath that, so a glance at the home screen answers "how much of 2027 is left".</p>
+ * <p>Before 1.2.0 the year card was a provider of its own, and on a launcher that only offered the
+ * first of the two it could not be placed at all. Cards are now chosen per widget by
+ * {@link PrismWidgetConfig}, so this class exists for two reasons only: launchers that already list
+ * it keep working, and any year card placed by 1.1.x keeps drawing a year after the upgrade.</p>
  */
 public class YearWidgetProvider extends PrismWidgetProvider {
 
     @Override
-    int page() {
-        return PrismFrame.YEAR;
+    int defaultKind() {
+        return Settings.YEAR;
     }
 }

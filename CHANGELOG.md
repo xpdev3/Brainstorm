@@ -3,6 +3,50 @@
 All notable changes to this repository. Versions follow semver; the APK's `versionName` matches the
 release tag, and `versionCode` increments by one per shipped build.
 
+## Unreleased — Prism 1.2.0: four cards, and the one that could not be placed
+
+1.1.x could only ever put a clock on the home screen. The year card existed, was tested, and was
+unplaceable: it was a second receiver, and a launcher that offers one widget per app offered the
+first one. Meanwhile the thing a year-of-prep tracker actually wants on a home screen is a list of
+tasks you can tick — which a bitmap cannot be.
+
+### Added
+- **Four cards from one launcher entry.** Clock and year stay renderer bitmaps; **this week** and
+  **today's tasks** are real layouts. The card is now a property of the widget, not of the receiver:
+  `PrismWidgetConfig` asks which one when a card is dropped, and the answer is stored per widget id.
+- **Tappable checkmarks.** Each line of a task card carries its own `PendingIntent` — distinct by data
+  URI, or all four would toggle the last one built — which writes the same `Store` the app writes and
+  repaints that card in place. A home-screen widget cannot host a real `CheckBox`, so a row that looks
+  like one is a row that answers a touch.
+- **Week deliverable ticks.** `Store` grew a second record, `weeks` (`1=5;2=3`): the plan's three
+  deliverables per week, ticked from the card, counted in the footer, kept across restarts.
+- **Per-card pin buttons.** "Add clock", "Add year", "Add week card", "Add today's tasks" — each pins
+  with the kind preset through the pin callback, so the card the button names is the card that lands.
+  No dependence on a launcher choosing to run the configure screen.
+- **Live previews in the app** for both task cards: the same XML, the same fills, tap-to-tick.
+- Five card surfaces, one per palette, so the text cards wear the same skins as the bitmaps.
+
+### Fixed
+- **The year card's ring had nothing to say on 2 January.** It showed the share of the *calendar*
+  year, which is 0 % on day 2 — a zero in a ring reads as a broken card. The ring is now the share of
+  the **52-week plan**, and the caption reads "WEEK 1 OF 52".
+- `YearWidgetProvider` is kept only so cards placed by 1.1.x keep drawing a year.
+
+### Verified
+- 210 020 B, sha256 `ef4732f7…62b1`, `versionCode` 5, minSdk 26 / target 34; `apksigner verify`
+  passes v2 + v3 under `CN=Prism`.
+- `manifest_check.py`: **4 components** (app, configure screen, both receivers) all defined in the
+  dex, launcher activity reachable from MAIN/LAUNCHER; 129 `android/…` members listed, 104 classes
+  present in `android.jar`.
+- `check_tracker.py` grew to **90 assertions**: the week masks (tick, count, persist, untick, a
+  neighbour left alone), the two cards' headers, titles, lines, footers and glyphs, how many lines fit
+  a 110/172/220 dp box, and `Settings`' per-widget kinds (set, read, fall back, forget on delete,
+  a neighbour undisturbed).
+- `apktool` 2.4.1 decodes the shipped APK: four components, `android:configure` on both provider
+  infos, five card drawables, and `prism_text.xml` with its four tick rows.
+- Honest gap: no launcher has been involved. The pin callback and the configure screen are the two
+  places a launcher can still surprise us.
+
 ## Unreleased — Prism 1.1.1: a tap that returns
 
 1.1.0 answered "where is my tracker" and then made every tap in it slow. Measured on a desktop JVM,

@@ -54,8 +54,8 @@ is the compiler and `keytool` is never needed), and `androguard` is installed in
 
 ```bash
 python3 tools/apk/fetch_toolchain.py
-python3 tools/apk/build_prism_apk.py                      # -> dist/prism-1.1.1.apk
-python3 tools/apk/build_prism_apk.py --out projects/prism/android/prism-1.1.1.apk   # the release
+python3 tools/apk/build_prism_apk.py                      # -> dist/prism-1.2.0.apk
+python3 tools/apk/build_prism_apk.py --out projects/prism/android/prism-1.2.0.apk   # the release
 ```
 
 Prism is the one that needed the whole pipeline rather than the dex-only one, because a widget
@@ -129,7 +129,7 @@ first draft of the smali). Run both before packaging; see `tools/apk/verify/READ
 ### Prism's two checks, both phone-free
 
 ```bash
-python3 tools/apk/verify/check_tracker.py    # 51 assertions: the year's arithmetic
+python3 tools/apk/verify/check_tracker.py    # 90 assertions: the year's arithmetic and the cards
 python3 tools/apk/verify/check_roadmap.py    # 260 cells: the APK's plan == the web page's plan
 python3 tools/apk/verify/check_work.py       # 11 assertions: a tap never renders on the UI thread
 python3 tools/apk/verify/bench_render.py     # what a frame costs, and what a tap used to cost

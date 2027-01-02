@@ -4,10 +4,9 @@ An interactive, customisable phone widget, drawn pixel by pixel with no graphics
 the engine plus a preview you can click through: five palettes, two sizes, two pages, and the
 monochrome version a themed home screen forces on you.
 
-**It is also an app now:** `android/prism-1.1.1.apk` (193 KB, Android 8+) puts the card on the home
-screen as a real `AppWidgetProvider` — the same `Renderer`, drawing on the phone every minute — and
-carries the year with it: the 52-week plan, this week's three deliverables, today's four tasks, the
-DSA count and the streak. The clock is no longer the whole app.
+**It is also an app now:** `android/prism-1.2.0.apk` (205 KB, Android 8+) puts **four cards** on the
+home screen — clock, year, this week, today's tasks — and carries the year with it: the 52-week plan,
+this week's three deliverables, today's four tasks, the DSA count and the streak.
 
 ![Five palettes, two sizes, two pages — rendered by the engine](preview-sheet.png)
 
@@ -126,14 +125,16 @@ audit: PASS
 
 ## On a phone
 
-`prism-1.1.1.apk` is not a screenshot of this page. The widget calls the same `Renderer.render()`,
+`prism-1.2.0.apk` is not a screenshot of this page. The widget calls the same `Renderer.render()`,
 gets the same `int[]`, and hands it to `Bitmap.createBitmap` — which is the one call the engine was
 written for. Everything else in the app is plumbing.
 
 | piece | what it does |
 | --- | --- |
-| `PrismWidgetProvider` | an `AppWidgetProvider`: for each card, reads the launcher's box, renders, pushes a `RemoteViews`, and taps open the app. Also owns the shared minute alarm and `refreshAll()`, which the tracker calls after every tick |
-| `YearWidgetProvider` | the same provider, `page()` overridden: the year card instead of the clock. Two receivers, one alarm |
+| `PrismWidgetProvider` | an `AppWidgetProvider`: for each widget id, asks which card it is, reads the launcher's box, draws, and pushes a `RemoteViews`. Owns the shared minute alarm, the pin callback and `refreshAll()` |
+| `PrismWidgetConfig` | runs when a card is placed: choose clock, year, this week or today. The answer is stored against the widget id |
+| `YearWidgetProvider` | the 1.1.x year entry, kept so cards placed by older builds keep drawing a year |
+| `TextCard`, `TextSkin`, `res/layout/prism_text.xml` | the two task cards: header, title, up to four tickable lines, footer — filled once by the provider and once by the app's preview, from the same model and the same XML |
 | `PrismFrame` | the two cards. The clock honours the system 12/24-hour setting and labels the date `MON 29 DEC`; the year card asks `Plan` for the share of the year and the week. Both are one render call |
 | `PrismActivity` | three pages: **Tracker** (year, this week, today's tasks, DSA, streak), **Year** (all 52 weeks by phase, this week marked), **Widget** (five palettes, three previews, the pin) |
 | `Roadmap` | the plan itself: 52 rows of phase, title and three deliverables, ported from the 365 tracker's `ROADMAP` — no calculation, so the web page and the app cannot disagree |
@@ -167,8 +168,8 @@ Built with the repository's own toolchain, no Gradle:
 
 ```bash
 python3 tools/apk/fetch_toolchain.py                  # d8, aapt2, apksigner, ECJ, android.jar
-python3 tools/apk/build_prism_apk.py --out projects/prism/android/prism-1.1.1.apk
-python3 tools/apk/verify/check_tracker.py             # 51 assertions, no phone needed
+python3 tools/apk/build_prism_apk.py --out projects/prism/android/prism-1.2.0.apk
+python3 tools/apk/verify/check_tracker.py             # 90 assertions, no phone needed
 python3 tools/apk/verify/check_roadmap.py             # the APK's 52 weeks vs the web page's
 python3 tools/apk/verify/check_work.py                # a tap never renders on the UI thread
 python3 tools/apk/verify/bench_render.py              # frame timings; the tap budget
@@ -176,6 +177,28 @@ python3 tools/apk/verify/bench_render.py              # frame timings; the tap b
 
 Adb-free install: copy the APK to the phone and open it (the app signs with `tools/apk/prism.p12`,
 so updates install over the previous build).
+
+### Four cards, one entry
+
+1.1.x shipped one receiver per card, and on a real launcher only the first was pickable: the year
+card could not be placed at all. 1.2.0 makes the card a property of the *widget* instead:
+
+| card | how it is drawn | what it shows |
+| --- | --- | --- |
+| **Clock** | renderer bitmap | the time, the date, the share of the day |
+| **Year** | renderer bitmap | the share of the 52-week plan in the ring, 2027, "WEEK 1 OF 52" |
+| **This week** | a real layout | the week's title and its three deliverables, each tappable |
+| **Today's tasks** | a real layout | four tasks with checkmarks, the DSA count, the streak |
+
+The two task cards are layouts rather than pictures because a checkbox has to answer a touch, and a
+bitmap cannot. Each line carries its own `PendingIntent` — distinct by data URI, or all four would
+toggle the last one built — which writes the same {@link Store} the app writes and repaints the card
+in place. 1.2.0 also gives the year card a meaning at week 1: the ring is the share of the **52-week
+plan**, so it is never the zero that a calendar-percentage ring showed on 2 January.
+
+Every card is pinned from the app by a button that names it, and the pin callback tells the provider
+which card to make — no dependence on the launcher running the configure screen. When a card *is*
+added from the launcher's own widget list, `PrismWidgetConfig` asks the same four questions.
 
 ### The year, in the app
 
@@ -220,9 +243,9 @@ opens first.
 | `Prism` | CLI: one frame, a contact sheet, `--describe`, or `--verify` as a build gate | `Prism.java` |
 | `build_preview.py` | compiles, renders 40 frames, inlines them into `preview.html`, copies the audit in | `build_preview.py` |
 | `check_preview_dom.js` | paints the page's own script against a stub DOM and clicks every control | `check_preview_dom.js` |
-| `PrismWidgetProvider`, `YearWidgetProvider`, `PrismFrame`, `PrismActivity`, `Settings` | the Android app: two widgets, the frame pump, three pages, one preference | `android/src/brainstorm/prism/android/` |
-| `Roadmap`, `Plan`, `Store` | the year: the 52-week plan, the calendar maths, the day records | `android/src/brainstorm/prism/android/` |
-| `prism-1.1.1.apk` | the signed release artifact the site serves | `android/prism-1.1.1.apk` |
+| `PrismWidgetProvider`, `YearWidgetProvider`, `PrismWidgetConfig`, `PrismFrame`, `PrismActivity`, `Settings` | the Android app: four cards, the frame pump, the configure screen, three pages, the palette | `android/src/brainstorm/prism/android/` |
+| `Roadmap`, `Plan`, `Store`, `TextCard` | the year: the 52-week plan, the calendar maths, the day and week records, the task cards' contents | `android/src/brainstorm/prism/android/` |
+| `prism-1.2.0.apk` | the signed release artifact the site serves | `android/prism-1.2.0.apk` |
 
 No dependencies at all: no `android.graphics`, no `java.awt`, no image library, no font file. A frame
 is an `int[]`, which is what `Bitmap.createBitmap(pixels, w, h, ARGB_8888)` wants on a phone and what

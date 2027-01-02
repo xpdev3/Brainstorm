@@ -30,6 +30,8 @@ SOURCES = [
     APP / "Plan.java",
     APP / "Roadmap.java",
     APP / "Store.java",
+    APP / "Settings.java",
+    APP / "TextCard.java",
     HERE / "TrackerCheck.java",
 ]
 

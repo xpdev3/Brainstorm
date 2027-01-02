@@ -47,11 +47,6 @@ public final class PrismFrame {
     /** The insight page, used here as the year card. */
     static final int YEAR = 1;
 
-    private static final String[] WEEKDAY =
-            {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
-    private static final String[] MONTH =
-            {"JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
-
     private static final Renderer RENDERER = new Renderer();
 
     private PrismFrame() {
@@ -90,15 +85,15 @@ public final class PrismFrame {
         // on the insight page the renderer's two strings are the big one first: the year is the
         // headline, the week is the caption under it
         int[] pixels = page == YEAR
-                ? RENDERER.render(spec, week(now), String.valueOf(Plan.year(now)),
-                        Plan.yearPercent(now), YEAR)
+                ? RENDERER.render(spec, "WEEK " + Plan.weekOf(now) + " OF " + Roadmap.weeks(),
+                        String.valueOf(Plan.year(now)), Plan.planPercent(now), YEAR)
                 : RENDERER.render(spec, clock(context, now), label(now), dayProgress(now), CLOCK);
         return Bitmap.createBitmap(pixels, 0, width, width, height, Bitmap.Config.ARGB_8888);
     }
 
-    /** "WEEK 1" — the plan's week, not the ISO one. */
+    /** "WEEK 1 OF 52" — the plan's week, not the ISO one. */
     static String week(Calendar now) {
-        return "WEEK " + Plan.weekOf(now);
+        return "WEEK " + Plan.weekOf(now) + " OF " + Roadmap.weeks();
     }
 
     /** "09:41" on a 24-hour phone, "9:41" on a 12-hour one. */
@@ -118,11 +113,9 @@ public final class PrismFrame {
         return text;
     }
 
-    /** "MON 29 DEC" — the same order the design was drawn with. */
+    /** "MON 29 DEC" — the same order the design was drawn with; lives in {@link Plan}. */
     static String label(Calendar now) {
-        return WEEKDAY[now.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY]
-                + " " + now.get(Calendar.DAY_OF_MONTH)
-                + " " + MONTH[now.get(Calendar.MONTH)];
+        return Plan.label(now);
     }
 
     /** 0..100, the share of the day that has already gone. */

@@ -3,7 +3,9 @@ package brainstorm.prism.android;
 import android.app.Activity;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
+import android.app.PendingIntent;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -117,6 +119,7 @@ public class PrismActivity extends Activity {
     private ImageView squareView;
     private ImageView wideView;
     private ImageView yearView;
+    private LinearLayout textPreviews;
     private TextView themeCaption;
     private LinearLayout chips;
     private String shownPreset;
@@ -468,8 +471,31 @@ public class PrismActivity extends Activity {
         chipParams.topMargin = dp(12);
         pane.addView(chips, chipParams);
 
+        pane.addView(pinButton("Add today's tasks", Settings.TODAY, true), pinParams(24));
+
+        LinearLayout secondRow = new LinearLayout(this);
+        secondRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams secondParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        secondParams.topMargin = dp(10);
+        pane.addView(secondRow, secondParams);
+        secondRow.addView(pinButton("Add this week", Settings.WEEK, false), halfButton(0));
+        secondRow.addView(pinButton("Add clock", Settings.CLOCK, false), halfButton(10));
+
+        pane.addView(pinButton("Add year", Settings.YEAR, false), pinParams(10));
+
+        TextView pick = text("Each button adds one card, straight to the kind it says. Long-press "
+                + "a card afterwards to resize it — the task cards open up at 4 × 2.",
+                12, DIM, LIGHT);
+        pick.setLineSpacing(dp(4), 1f);
+        pick.setPadding(0, dp(12), 0, 0);
+        pane.addView(pick);
+
+        // -- the four cards, in the shapes they land in -------------------------
         squareView = preview();
-        pane.addView(squareView, centred(dp(sideDp), dp(sideDp)));
+        LinearLayout.LayoutParams squareParams = centred(dp(sideDp), dp(sideDp));
+        squareParams.topMargin = dp(26);
+        pane.addView(squareView, squareParams);
         pane.addView(measure("CLOCK · 2 × 2"));
 
         wideView = preview();
@@ -485,22 +511,98 @@ public class PrismActivity extends Activity {
         pane.addView(yearView, yearParams);
         pane.addView(measure("YEAR · 2 × 2"));
 
-        pane.addView(button("Add clock to home screen", true, PrismWidgetProvider.class),
-                pinParams(28));
-        pane.addView(button("Add the year card", false, YearWidgetProvider.class),
-                pinParams(10));
+        // the two task cards are the real layout, filled the way the widget fills it, so ticking a
+        // line here is the same code path as ticking it on the home screen
+        textPreviews = column();
+        LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        textParams.topMargin = dp(20);
+        pane.addView(textPreviews, textParams);
 
-        TextView note = text("Long-press a card to resize it. Ticking a task in the tracker "
-                + "redraws the cards straight away.", 12, DIM, LIGHT);
+        TextView note = text("Long-press a card to resize it; the task cards read best at 4 × 2. "
+                + "Ticking a line here changes the same store the widget writes to.",
+                12, DIM, LIGHT);
         note.setLineSpacing(dp(4), 1f);
-        note.setPadding(0, dp(18), 0, 0);
+        note.setPadding(0, dp(22), 0, 0);
         pane.addView(note);
 
         return pane;
     }
 
-    private View button(String label, final boolean primary, final Class<?> provider) {
-        TextView view = text(label, 15, primary ? BG : INK, MEDIUM);
+    /** The two text cards, live: the same XML, the same fills, the same toggles as the widget. */
+    private void bindTextPreviews() {
+        if (textPreviews == null) {
+            return;
+        }
+        Store store = Store.load(this);
+        Calendar now = Calendar.getInstance();
+        Palette palette = Palette.byName(Settings.preset(this));
+
+        textPreviews.removeAllViews();
+        addTextPreview(TextCard.week(store, now), palette, "THIS WEEK · 4 × 2");
+        addTextPreview(TextCard.today(store, now), palette, "TODAY · 4 × 2");
+    }
+
+    private void addTextPreview(final TextCard card, Palette palette, String caption) {
+        int heightDp = Math.round(sideDp * 0.64f);
+        View root = getLayoutInflater().inflate(brainstorm.prism.R.layout.prism_text, textPreviews,
+                false);
+        root.setBackgroundResource(TextSkin.background(palette.name));
+
+        ((TextView) root.findViewById(brainstorm.prism.R.id.text_header)).setText(card.header);
+        ((TextView) root.findViewById(brainstorm.prism.R.id.text_header)).setTextColor(TextSkin.dim(palette));
+        ((TextView) root.findViewById(brainstorm.prism.R.id.text_title)).setText(card.title);
+        ((TextView) root.findViewById(brainstorm.prism.R.id.text_title)).setTextColor(TextSkin.ink(palette));
+        ((TextView) root.findViewById(brainstorm.prism.R.id.text_footer)).setText(card.footer);
+        ((TextView) root.findViewById(brainstorm.prism.R.id.text_footer)).setTextColor(TextSkin.dim(palette));
+
+        int rows = card.rowsFor(heightDp);
+        for (int i = 0; i < TextCard.ROWS; i++) {
+            View row = root.findViewById(PrismWidgetProvider.ROWS[i]);
+            if (i >= rows) {
+                row.setVisibility(View.GONE);
+                continue;
+            }
+            TextView tick = (TextView) root.findViewById(PrismWidgetProvider.TICKS[i]);
+            tick.setText(TextCard.glyph(card.done[i]));
+            tick.setTextColor(TextSkin.accent(palette));
+
+            TextView label = (TextView) root.findViewById(PrismWidgetProvider.LABELS[i]);
+            label.setText(card.labels[i]);
+            label.setTextColor(card.done[i] ? TextSkin.dim(palette) : TextSkin.ink(palette));
+
+            final int bit = card.bits[i];
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    toggleRow(card.week, bit);
+                }
+            });
+        }
+
+        LinearLayout.LayoutParams params = centred(dp(sideDp), dp(heightDp));
+        params.topMargin = dp(20);
+        textPreviews.addView(root, params);
+        textPreviews.addView(measure(caption));
+    }
+
+    /** Writes a tick from a preview row into the same store the widget's broadcast writes. */
+    private void toggleRow(boolean week, int bit) {
+        Store fresh = Store.load(this);
+        if (week) {
+            fresh.toggleWeek(Plan.weekOf(Calendar.getInstance()), bit);
+        } else {
+            fresh.toggle(today, bit);
+        }
+        fresh.save(this);
+        store = fresh;
+        refresh();
+        bindTextPreviews();
+        pushWidgets();
+    }
+
+    private View pinButton(String label, final int kind, boolean primary) {
+        TextView view = text(label, 14, primary ? BG : INK, MEDIUM);
         view.setGravity(Gravity.CENTER);
         if (primary) {
             view.setBackground(round(ACCENT, dp(17)));
@@ -512,10 +614,16 @@ public class PrismActivity extends Activity {
         view.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View clicked) {
-                pin(provider);
+                pin(kind);
             }
         });
         return view;
+    }
+
+    private LinearLayout.LayoutParams halfButton(int startMarginDp) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(52), 1f);
+        params.leftMargin = dp(startMarginDp);
+        return params;
     }
 
     private LinearLayout.LayoutParams pinParams(int topMarginDp) {
@@ -558,6 +666,7 @@ public class PrismActivity extends Activity {
             populateChips(preset);
             shownPreset = preset;
         }
+        bindTextPreviews();
 
         Work.run(new Runnable() {
             @Override
@@ -627,15 +736,28 @@ public class PrismActivity extends Activity {
         pushWidgets();
     }
 
-    private void pin(Class<?> provider) {
+    /**
+     * Pins one card.
+     *
+     * The third argument is the point: the launcher answers it with the new widget's id, and that is
+     * the only moment the app can say *which* of the four cards this placement is. Passing null here
+     * — which 1.1.x did — means "whatever the provider defaults to", and on a launcher that lists one
+     * provider that is why only the clock could ever be added.
+     */
+    private void pin(int kind) {
         AppWidgetManager manager = AppWidgetManager.getInstance(this);
-        ComponentName component = new ComponentName(this, provider);
-        if (manager.isRequestPinAppWidgetSupported()) {
-            manager.requestPinAppWidget(component, null, null);
+        if (!manager.isRequestPinAppWidgetSupported()) {
+            Toast.makeText(this, "This launcher cannot pin widgets. Add one from its widget list "
+                    + "and choose the card there.", Toast.LENGTH_LONG).show();
             return;
         }
-        Toast.makeText(this, "Open your launcher's widget list and pick Prism.",
-                Toast.LENGTH_LONG).show();
+        Intent callback = new Intent(this, PrismWidgetProvider.class);
+        callback.setAction(PrismWidgetProvider.ACTION_PINNED);
+        callback.putExtra(PrismWidgetProvider.EXTRA_KIND, kind);
+        PendingIntent success = PendingIntent.getBroadcast(this, 100 + kind, callback,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        manager.requestPinAppWidget(new ComponentName(this, PrismWidgetProvider.class), null,
+                success);
     }
 
     // -- state ----------------------------------------------------------------

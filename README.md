@@ -1,8 +1,9 @@
-# Brainstorm — TiltSecret & ChirpDrop
+# Brainstorm — TiltSecret, ChirpDrop & Prism
 
-Two experiments in doing hard things with nothing but core Java. No frameworks, no dependencies,
-no image or audio libraries — one draws an anamorphic wallpaper, the other shouts a secret down a
-speaker.
+Two finished experiments and one that just started, all done with nothing but core Java — no
+frameworks, no dependencies, no image or audio libraries. One draws an anamorphic wallpaper, one
+shouts a secret down a speaker, and one draws a phone widget that does not know yet what it should
+show.
 
 **Live:** **[tiltsecret.vercel.app](https://tiltsecret.vercel.app)** ·
 **APK:** **[tiltsecret-1.3.1.apk](tiltsecret-1.3.1.apk)** ·
@@ -119,6 +120,33 @@ SUCCESS: bit-exact round trip, zero data loss.
 
 ---
 
+## Prism
+
+A customisable home-screen widget: a rounded card, a seven-segment clock, a 5 × 7 label, a progress
+bar and a second page. The engine draws a frame as ARGB pixels with no `android.graphics` and no
+`java.awt`, and audits its own output — corners transparent, interior opaque, WCAG contrast for
+every text colour.
+
+This is the **base**. Behaviour, data and the final look wait for a spec; what exists is the
+drawing engine, the customisation surface (palette, size, corner, padding, stroke weight, label
+scale, four switches) and a generated preview board you can click through.
+
+![Four palettes, two sizes, two pages](projects/prism/preview-sheet.png)
+
+```bash
+java -cp out brainstorm.prism.Prism --preset aurora --time 09:41 --date "MON 29 DEC" --out a.png
+java -cp out brainstorm.prism.Prism --verify     # audit as a build gate, exit 1 on failure
+python3 projects/prism/build_preview.py         # 16 frames -> preview.html
+```
+
+All 16 audited combinations pass; the first measurement of porcelain and graphite did not (3.2:1 and
+4.4:1 labels) and both palettes were corrected. There is no dexer in this environment, so this is
+engine + preview, not an installable APK — see
+[`projects/prism/README.md`](projects/prism/README.md) for that and for how the engine is compiled
+without a JDK.
+
+---
+
 ## Verification
 
 Everything here was measured on this machine, not estimated:
@@ -135,6 +163,8 @@ Everything here was measured on this machine, not estimated:
 | dex contents | 19 classes, all `brainstorm.*`; zero `android.*` framework stubs packaged |
 | framework calls | 43 `android/…` members, each checked against the platform API and listed in `framework-api.txt` |
 | render smoke test | 5 themes at 1080 × 2400, `.bmp` == previewed pixels, 13 awkward messages, 6 screen sizes |
+| Prism audit | 16/16 preset × size combinations pass; ink 12.7–15.3:1, labels 5.3–6.3:1, corners transparent, interior 100% solid |
+| Prism preview | `preview.html` 92 KB, 16 embedded frames, zero external URLs, every PNG decodes at the requested size |
 
 ---
 
@@ -182,6 +212,8 @@ projects/tiltsecret/android/                 manifest, activity, framework stubs
 projects/tiltsecret/test/RenderSmokeTest.java  what the app renders, checked on the JVM
 projects/tiltsecret/sql/device_vault.sql     device_profiles + tilt_vault schema, sample rows
 projects/chirpdrop/src/ChirpDrop.java        the acoustic modem, one file
+projects/prism/src/brainstorm/prism/         the widget engine (6 classes, no dependencies)
+projects/prism/preview.html                  generated interactive preview of every preset
 tools/apk/                                   SDK-free APK builder (AXML encoder, signer, dex audit)
 site/build_site.py                           generates the deployed page in docs/
 docs/                                        what Vercel serves: the landing page + renders

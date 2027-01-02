@@ -3,6 +3,35 @@
 All notable changes to this repository. Versions follow semver; the APK's `versionName` matches the
 release tag, and `versionCode` increments by one per shipped build.
 
+## Unreleased — Prism, the widget base
+
+A new project, started: an interactive, customisable phone widget. Base only — behaviour, data and
+the final look wait for a spec.
+
+### Added
+- **`projects/prism/src/brainstorm/prism`** — a six-class engine that draws a widget frame as ARGB
+  pixels with no `android.graphics` and no `java.awt`: rounded card mask, vertical gradient, 6% rim,
+  seven-segment clock, 5×7 labels, progress bar, page dots, 3× supersampling. Customisation surface
+  is a palette, a size, a corner radius, a padding, a stroke weight, a label scale and four
+  switches; four palettes ship (midnight, porcelain, aurora, graphite).
+- **`Audit`** — the engine measures its own frames: corners transparent, interior fully opaque,
+  WCAG contrast for ink, label and accent, content kept off the edge. `Prism --verify` audits four
+  presets at four sizes and exits non-zero on failure. It is the reason two palettes were darkened:
+  porcelain's label measured 3.2:1 and graphite's 4.4:1 on the first run.
+- **`preview.html`** — generated, self-contained (PNG data URIs, no network) and interactive:
+  switch palette, size and page. `build_preview.py` compiles the engine, renders 16 frames, inlines
+  them, then refuses to write the page unless the audit passes, the embedded JSON parses, the
+  script parses under `node --check`, and `check_preview_dom.js` shows the page reacting to its
+  controls.
+
+### Notes
+- **Not an APK.** There is no dexer in this environment, so the Android side (an
+  `AppWidgetProvider` feeding a `Bitmap` from `Renderer`) is a plan, not a build. No installability
+  is claimed.
+- **No `javac` here either.** The engine is compiled with the Eclipse batch compiler that ships in
+  the VS Code Java language server on npm; the recipe is in `projects/prism/README.md` so the hunt
+  does not repeat.
+
 ## 1.3.1 — 2026-12-29
 
 **1.3.0 crashed on launch, on the phone, every time.** Device care said it best: *"This app crashed

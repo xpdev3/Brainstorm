@@ -6,7 +6,7 @@ phone widget — and then there is a study tracker you can put on your home scre
 
 **Live:** **[tiltsecret.vercel.app](https://tiltsecret.vercel.app)** ·
 **APK:** **[tiltsecret-1.3.1.apk](tiltsecret-1.3.1.apk)** ·
-**[prism-1.1.0.apk](projects/prism/android/prism-1.1.0.apk)** ·
+**[prism-1.1.1.apk](projects/prism/android/prism-1.1.1.apk)** ·
 **Release:** [v1.2.3](https://github.com/xpdev3/Brainstorm/releases/tag/v1.2.3) (1.3.0 is not tagged yet) ·
 **Changelog:** [CHANGELOG.md](CHANGELOG.md) ·
 **Docs vault:** [Google Drive](https://drive.google.com/drive/folders/1k0p0k1Cl3TwS7v8Zinb_FBaP7aRV05uS)
@@ -142,7 +142,7 @@ java -cp out brainstorm.prism.Prism --describe --preset porcelain --size 320x160
 python3 projects/prism/build_preview.py         # 40 frames -> preview.html
 ```
 
-It is **an app**, not a preview: **[prism-1.1.0.apk](projects/prism/android/prism-1.1.0.apk)** (193 KB,
+It is **an app**, not a preview: **[prism-1.1.1.apk](projects/prism/android/prism-1.1.1.apk)** (193 KB,
 Android 8+) is a real `AppWidgetProvider` — the same `Renderer`, called on the phone, handing its
 `int[]` to `Bitmap.createBitmap`, pushed into a `RemoteViews`, redrawn every minute by an inexact
 alarm and re-laid out at whatever box the launcher reports. Two cards (the clock and the year), five
@@ -210,8 +210,9 @@ Everything here was measured on this machine, not estimated:
 | render smoke test | 5 themes at 1080 × 2400, `.bmp` == previewed pixels, 13 awkward messages, 6 screen sizes |
 | Prism audit | 25/25 audited frames pass (5 palettes × 4 sizes, plus 5 accented); ink 14.4–17.3:1, labels 5.1–8.9:1, accents 3.6–18.1:1, corners transparent, interior 100% solid, top edge brighter than bottom on every line |
 | Prism preview | `preview.html` 1.7 MB, 40 embedded frames, zero external URLs, every PNG decodes at the requested size, page script answers all four controls |
-| Prism APK | 197 277 B, `apksigner verify`: **Verifies**, v2 + v3, `CN=Prism`; `aapt2 dump badging` reads `brainstorm.prism 1.1.0` (code 3), minSdk 26, `provides-component:'app-widget'` |
+| Prism APK | 197 284 B, `apksigner verify`: **Verifies**, v2 + v3, `CN=Prism`; `aapt2 dump badging` reads `brainstorm.prism 1.1.1` (code 4), minSdk 26, `provides-component:'app-widget'` |
 | Prism components | `manifest_check.py`: **3 components** — the activity and both receivers — resolve to classes the dex defines, and the activity is reachable from MAIN/LAUNCHER (1.0.0 shipped without this check and crashed on launch) |
+| Prism tap latency | measured, not guessed: a full frame is ~100 ms at 320 px and ~400 ms at 640 px, and 1.1.0 ran five of them inside the click handler (~1.2 s of frozen UI). 1.1.1 does none of it on the UI thread: text now, cards debounced on a background thread 150 ms later |
 | Prism dex | 34 classes, `verify/verifier.py --structure` passes; 110 `android/…` members all listed in `framework-api-prism.txt`; 88 referenced classes all present in `android.jar` |
 | Prism tracker logic | `verify/check_tracker.py`: 51 assertions on the app's own sources with fake `SharedPreferences` — week boundaries (leap day, 53rd week clamped), year percentage, the day-complete rule, streak measured from yesterday when today is unfinished, corrupt records skipped |
 | Prism roadmap | 52 weeks × 3 deliverables parsed out of `placement365`'s `ROADMAP` and compared cell by cell with the PWA; every row 5 fields, no unescaped quotes, all seven phases present |

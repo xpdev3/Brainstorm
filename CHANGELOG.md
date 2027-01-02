@@ -3,6 +3,37 @@
 All notable changes to this repository. Versions follow semver; the APK's `versionName` matches the
 release tag, and `versionCode` increments by one per shipped build.
 
+## Unreleased — Prism 1.1.1: a tap that returns
+
+1.1.0 answered "where is my tracker" and then made every tap in it slow. Measured on a desktop JVM,
+one frame costs ~100 ms at 320 px and ~400 ms at 640 px — the renderer supersamples 3× and averages
+down, so a 640 px card is nine times the pixels it shows. 1.1.0 ran **five** of those inside the
+click handler (two home-screen cards plus three previews), which is about 1.2 s of frozen UI for a
+single tick, and a full second just for switching to the Widget page.
+
+### Fixed
+- **Rendering left the UI thread.** `Work` is one daemon thread; the widget push and every preview
+  render now happen there.
+- **A tap only repaints text.** Ticking a task, adding a problem or changing the theme updates the
+  page before the handler returns. The home-screen cards follow 150 ms later, debounced, so a burst
+  of `+` taps is one redraw instead of five.
+- **Previews cannot arrive out of order.** Each request bumps a generation counter and a finished
+  bitmap is dropped unless it is still the newest — tapping three palettes quickly shows the third.
+- **The year card is not re-rendered on every minute.** It only changes with the date; the clock
+  previews change with the minute.
+- **Opening the app renders nothing at all.** The tracker is text; the previews are only drawn when
+  their page is actually on screen.
+
+### Verified
+- Same build pipeline, `versionCode` 4; `manifest_check.py` 3/3 components, `apksigner verify` v2 + v3
+  under `CN=Prism`; framework audit 110 members, 97 referenced classes all present in `android.jar`.
+- Benchmarks are in the tree: `tools/apk/verify/bench_render.py` — `Renderer.render` at 320×320 =
+  116 ms, 640×640 = 403 ms, 640×282 = 164 ms (desktop JVM, warm), and the 1.1.0 click handler's five
+  draws = 1205 ms. The number that mattered was the sum, not any one of them.
+- `tools/apk/verify/check_work.py` (**new**): 11 assertions on the shipping `Work` class — another
+  thread, a daemon below normal priority, a submit that returns in 0 ms behind a 300 ms job, and 200
+  queued jobs that run one at a time in order.
+
 ## Unreleased — Prism 1.1.0: the year, and five palettes that finally show
 
 The screenshot that started this release showed 1.0.1 doing two wrong things at once. It opened on a

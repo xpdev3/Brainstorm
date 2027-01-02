@@ -54,8 +54,8 @@ is the compiler and `keytool` is never needed), and `androguard` is installed in
 
 ```bash
 python3 tools/apk/fetch_toolchain.py
-python3 tools/apk/build_prism_apk.py                      # -> dist/prism-1.1.0.apk
-python3 tools/apk/build_prism_apk.py --out projects/prism/android/prism-1.1.0.apk   # the release
+python3 tools/apk/build_prism_apk.py                      # -> dist/prism-1.1.1.apk
+python3 tools/apk/build_prism_apk.py --out projects/prism/android/prism-1.1.1.apk   # the release
 ```
 
 Prism is the one that needed the whole pipeline rather than the dex-only one, because a widget
@@ -131,6 +131,8 @@ first draft of the smali). Run both before packaging; see `tools/apk/verify/READ
 ```bash
 python3 tools/apk/verify/check_tracker.py    # 51 assertions: the year's arithmetic
 python3 tools/apk/verify/check_roadmap.py    # 260 cells: the APK's plan == the web page's plan
+python3 tools/apk/verify/check_work.py       # 11 assertions: a tap never renders on the UI thread
+python3 tools/apk/verify/bench_render.py     # what a frame costs, and what a tap used to cost
 ```
 
 `check_tracker.py` compiles `Plan`, `Roadmap` and `Store` with ECJ against two in-memory stand-ins for
@@ -141,6 +143,13 @@ day record that must not take the rest of the year with it. `check_roadmap.py` p
 `projects/placement365/index.html` — string-aware, because the titles have apostrophes in them — and
 compares it with `Roadmap.java` cell by cell; one re-worded deliverable on the page is a failing build
 until the APK is rebuilt.
+
+`check_work.py` compiles the shipping `Work` class and asserts what the 1.1.1 fix actually promises:
+the job runs on another thread, that thread is a daemon below normal priority, a submit returns
+immediately even when a 300 ms job is already running, and 200 queued jobs run one at a time in
+submission order. `bench_render.py` prints the frame table behind the changelog's numbers — ~116 ms
+for a 320 px card and ~403 ms for a 640 px one, which is why the five draws 1.1.0 put inside its
+click handler added up to 1.2 s of frozen UI.
 
 The build prints every command it runs, so a failing step is never a mystery.
 

@@ -3,6 +3,8 @@ package brainstorm.prism.android;
 import android.app.Activity;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
+import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -62,13 +64,28 @@ public class PrismActivity extends Activity {
     private final Runnable minute = new Runnable() {
         @Override
         public void run() {
-            if (!today().equals(today)) {
-                // the date rolled over while the app was open: the whole page is now yesterday's
+            boolean newDay = !today().equals(today);
+            if (newDay) {
+                // the date rolled over while the app was open: the page is now yesterday's
                 refresh();
-            } else {
-                renderPreviews();
             }
+            // on the minute the clock cards move; the year card only when the date does
+            renderPreviews(newDay);
             scheduleMinute();
+        }
+    };
+
+    /** The widget push, debounced: a burst of taps is one redraw, not one per tap. */
+    private final Runnable pushWidgetsTask = new Runnable() {
+        @Override
+        public void run() {
+            final Context app = getApplicationContext();
+            Work.run(new Runnable() {
+                @Override
+                public void run() {
+                    PrismWidgetProvider.refreshAll(app);
+                }
+            });
         }
     };
 
@@ -104,6 +121,8 @@ public class PrismActivity extends Activity {
     private LinearLayout chips;
     private String shownPreset;
     private int sideDp = 260;
+    /** Bumped per request; a render that finishes late is dropped instead of painted. */
+    private int previewGeneration;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -122,6 +141,8 @@ public class PrismActivity extends Activity {
         super.onResume();
         store = Store.load(this);
         refresh();
+        // the clock moved while the app was away, so the previews are stale even though the tab is
+        renderPreviews(true);
         scheduleMinute();
     }
 
@@ -200,7 +221,7 @@ public class PrismActivity extends Activity {
         }
         widgetShown = index == WIDGET;
         if (widgetShown) {
-            renderPreviews();
+            renderPreviews(true);
         }
         if (index == YEAR) {
             buildYear();
@@ -520,23 +541,50 @@ public class PrismActivity extends Activity {
         return view;
     }
 
-    private void renderPreviews() {
+    private void renderPreviews(boolean yearToo) {
         // the minute tick calls this whether or not the page is on screen; three 640 px renders a
         // minute behind an invisible view is battery for nothing
         if (squareView == null || !widgetShown) {
             return;
         }
-        String preset = Settings.preset(this);
-        squareView.setImageBitmap(PrismFrame.preview(this, preset, sideDp, sideDp, PrismFrame.CLOCK));
-        int wideH = Math.round(sideDp * 110f / 250f);
-        wideView.setImageBitmap(PrismFrame.preview(this, preset, sideDp, wideH, PrismFrame.CLOCK));
-        yearView.setImageBitmap(PrismFrame.preview(this, preset, sideDp, sideDp, PrismFrame.YEAR));
+        final String preset = Settings.preset(this);
+        final int side = sideDp;
+        final int generation = ++previewGeneration;
+        final Context app = getApplicationContext();
 
+        // the caption and the chips are free; they react on the tap that caused them
         themeCaption.setText("THEME · " + preset.toUpperCase(Locale.US));
         if (!preset.equals(shownPreset)) {
             populateChips(preset);
             shownPreset = preset;
         }
+
+        Work.run(new Runnable() {
+            @Override
+            public void run() {
+                final int wideH = Math.round(side * 110f / 250f);
+                show(generation, squareView,
+                        PrismFrame.preview(app, preset, side, side, PrismFrame.CLOCK));
+                show(generation, wideView,
+                        PrismFrame.preview(app, preset, side, wideH, PrismFrame.CLOCK));
+                if (yearToo) {
+                    show(generation, yearView,
+                            PrismFrame.preview(app, preset, side, side, PrismFrame.YEAR));
+                }
+            }
+        });
+    }
+
+    /** Hands one finished bitmap to the UI thread, unless a newer render has superseded it. */
+    private void show(final int generation, final ImageView view, final Bitmap bitmap) {
+        handler.post(new Runnable() {
+            @Override
+            public void run() {
+                if (generation == previewGeneration) {
+                    view.setImageBitmap(bitmap);
+                }
+            }
+        });
     }
 
     private void populateChips(String preset) {
@@ -575,8 +623,8 @@ public class PrismActivity extends Activity {
     private void choose(String name) {
         Settings.setPreset(this, name);
         shownPreset = null;
-        renderPreviews();
-        PrismWidgetProvider.refreshAll(this);
+        renderPreviews(true);
+        pushWidgets();
     }
 
     private void pin(Class<?> provider) {
@@ -686,11 +734,22 @@ public class PrismActivity extends Activity {
         };
     }
 
-    /** Persists an edit and redraws the page and the cards. */
+    /**
+     * Persists an edit: the page repaints immediately, the home screen within a beat.
+     *
+     * The tick, the count and the streak are text, so they cost nothing — they go on screen before
+     * the click handler returns. The widget cards are a render each, so they are pushed off the UI
+     * thread and debounced; a tap that used to block for about a second now blocks for none of it.
+     */
     private void commit(Store fresh) {
         store = fresh;
         refresh();
-        PrismWidgetProvider.refreshAll(this);
+        pushWidgets();
+    }
+
+    private void pushWidgets() {
+        handler.removeCallbacks(pushWidgetsTask);
+        handler.postDelayed(pushWidgetsTask, 150);
     }
 
     /** Logs one more problem for today. Shared by the + button and the DSA line. */

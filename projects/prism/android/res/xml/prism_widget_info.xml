@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Resizable in both directions: the renderer re-lays the card out from the box it is given, so a
+  2x2 widget is the square card and a 4x2 is the wide one with the ring on the right.
+  updatePeriodMillis is 0 on purpose — the system's hourly wake-up is too coarse for a clock, so
+  the provider schedules its own one-minute inexact alarm instead (PrismWidgetProvider.schedule).
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="110dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="70dp"
+    android:minResizeHeight="70dp"
+    android:maxResizeWidth="360dp"
+    android:maxResizeHeight="360dp"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen"
+    android:updatePeriodMillis="0"
+    android:initialLayout="@layout/prism_widget"
+    android:previewImage="@drawable/widget_preview"
+    android:description="@string/widget_hint" />

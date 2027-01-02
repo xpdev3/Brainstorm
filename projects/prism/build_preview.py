@@ -259,6 +259,12 @@ def build_html(frames: dict[tuple[str, str, str, str], pathlib.Path], specs: dic
   footer {{ max-width: 1180px; margin: 32px auto 0; color: #6f7789; font-size: 12.5px; }}
   footer .panel {{ margin-bottom: 14px; }}
   a {{ color: #9db6ff; }}
+  .install {{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 20px 0 0; }}
+  .install a.apk {{ display: inline-block; padding: 11px 22px; border-radius: 999px;
+                   background: #6c8cff; color: #0a0e1c; font-weight: 600; font-size: 13.5px;
+                   text-decoration: none; letter-spacing: 0.01em; }}
+  .install a.apk:hover {{ background: #8ba4ff; }}
+  .install span {{ color: #94a3c8; font-size: 12.5px; }}
 </style>
 </head>
 <body>
@@ -270,6 +276,11 @@ def build_html(frames: dict[tuple[str, str, str, str], pathlib.Path], specs: dic
      screen forces on you. No image library, no font file: the ring, the type and the grain are
      computed as pixels.</p>
   <span class="badge">five palettes &middot; material pass &middot; audited</span>
+  <div class="install">
+    <a class="apk" href="prism-1.0.0.apk">Download the APK</a>
+    <span>1.0.0 &middot; 105 KB &middot; Android 8 and later &middot; the same renderer, drawing the
+      card on your home screen every minute</span>
+  </div>
 </header>
 
 <main>

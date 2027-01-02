@@ -4,6 +4,9 @@ An interactive, customisable phone widget, drawn pixel by pixel with no graphics
 the engine plus a preview you can click through: five palettes, two sizes, two pages, and the
 monochrome version a themed home screen forces on you.
 
+**It is also an app now:** `android/prism-1.0.0.apk` (105 KB, Android 8+) puts the card on the home
+screen as a real `AppWidgetProvider` — the same `Renderer`, drawing on the phone every minute.
+
 ![Five palettes, two sizes, two pages — rendered by the engine](preview-sheet.png)
 
 Every frame above is real output from `src/brainstorm/prism`. Top row: the clock page. Bottom row:
@@ -119,6 +122,45 @@ audit: PASS
 
 ---
 
+## On a phone
+
+`prism-1.0.0.apk` is not a screenshot of this page. The widget calls the same `Renderer.render()`,
+gets the same `int[]`, and hands it to `Bitmap.createBitmap` — which is the one call the engine was
+written for. Everything else in the app is plumbing.
+
+| piece | what it does |
+| --- | --- |
+| `PrismWidgetProvider` | an `AppWidgetProvider`: for each card, reads the launcher's box, renders, pushes a `RemoteViews`, and taps open the picker |
+| `PrismFrame` | time → frame. Honours the system 12/24-hour setting, labels the date `MON 29 DEC`, and passes *how much of the day has gone* as the ring's number, so the ring means something on a device with no data source |
+| `PrismActivity` | the picker: a 2×2 and a 4×2 preview at the real aspect ratios, five palette chips, and `requestPinAppWidget` |
+| `Settings` | one `SharedPreferences` string: which palette every Prism card wears |
+| `res/layout/prism_widget.xml` | one `ImageView`, `fitXY` — the widget is one bitmap, so there is no layout to get wrong |
+| `res/xml/prism_widget_info.xml` | resizable in both directions, `updatePeriodMillis="0"` |
+
+**The clock ticks because of an alarm, not because of `updatePeriodMillis`.** The platform's widget
+period is measured in hours; an inexact repeating 60-second alarm is the cheapest thing that behaves
+like a clock — the system batches it, no permission is involved, and `onDisabled` cancels it so an
+app with no widgets on the screen schedules nothing. `TIME_SET` and `TIMEZONE_CHANGED` are in the
+receiver's filter, so the card follows a manual clock change or a flight.
+
+**Resizing re-lays the card out, it does not zoom it.** The provider reads `OPTION_APPWIDGET_MIN_WIDTH`
+and `…_HEIGHT`, renders at that aspect ratio, and lets `WidgetSpec` do what it does on the site: a
+square box gets the clock and the bar, a wide box gets the clock on the left and the ring on the
+right. The render is capped at 360 px on the long side — a bit above the 1 MB binder limit is how
+you get a `TransactionTooLargeException` instead of a widget.
+
+Built with the repository's own toolchain, no Gradle:
+
+```bash
+python3 tools/apk/fetch_toolchain.py                  # d8, aapt2, apksigner, ECJ, android.jar
+python3 tools/apk/build_prism_apk.py --out projects/prism/android/prism-1.0.0.apk
+```
+
+Adb-free install: copy the APK to the phone and open it (the picker signs with `tools/apk/prism.p12`,
+so updates install over the previous build).
+
+---
+
 ## Files
 
 | piece | what it does | file |
@@ -132,6 +174,8 @@ audit: PASS
 | `Prism` | CLI: one frame, a contact sheet, `--describe`, or `--verify` as a build gate | `Prism.java` |
 | `build_preview.py` | compiles, renders 40 frames, inlines them into `preview.html`, copies the audit in | `build_preview.py` |
 | `check_preview_dom.js` | paints the page's own script against a stub DOM and clicks every control | `check_preview_dom.js` |
+| `PrismWidgetProvider`, `PrismFrame`, `PrismActivity`, `Settings` | the Android app: widget, frame pump, picker, one preference | `android/src/brainstorm/prism/android/` |
+| `prism-1.0.0.apk` | the signed release artifact the site serves | `android/prism-1.0.0.apk` |
 
 No dependencies at all: no `android.graphics`, no `java.awt`, no image library, no font file. A frame
 is an `int[]`, which is what `Bitmap.createBitmap(pixels, w, h, ARGB_8888)` wants on a phone and what
@@ -197,9 +241,10 @@ It is also published at `/prism/` on the live site by `site/build_site.py`.
 
 ## Honest limits
 
-- **Not an APK.** There is still no dexer in this environment, so the Android side (an
-  `AppWidgetProvider` feeding a `Bitmap` from `Renderer`) is a plan, not a build. No installability
-  is claimed.
+- **It is an APK, but nothing here has run on a phone.** The package is signed (v2 + v3, `CN=Prism`),
+  its manifest and resource table are aapt2's, its dex passes this repository's verifier, and every
+  framework member it touches is listed. That is a strong build, not a device test: no launcher, no
+  Doze window and no OEM skin was involved in producing it.
 - **No real glass.** A widget bitmap has no backdrop to blur, so "glass" here means the optical
   *effects* of glass — bloom, sheen, edge, grain — not a refractive material. Real Liquid Glass
   refracts because the system composites it live; that is not something an offline PNG can do.

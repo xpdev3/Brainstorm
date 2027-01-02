@@ -77,6 +77,7 @@ public class PrismActivity extends Activity {
 
     private LinearLayout[] panes = new LinearLayout[3];
     private TextView[] tabs = new TextView[3];
+    private boolean widgetShown;
 
     private TextView yearValue;
     private TextView dayValue;
@@ -197,7 +198,8 @@ public class PrismActivity extends Activity {
             tabs[i].setTextColor(active ? BG : DIM);
             tabs[i].setBackground(active ? round(ACCENT, dp(11)) : null);
         }
-        if (index == WIDGET) {
+        widgetShown = index == WIDGET;
+        if (widgetShown) {
             renderPreviews();
         }
         if (index == YEAR) {
@@ -519,7 +521,9 @@ public class PrismActivity extends Activity {
     }
 
     private void renderPreviews() {
-        if (squareView == null) {
+        // the minute tick calls this whether or not the page is on screen; three 640 px renders a
+        // minute behind an invisible view is battery for nothing
+        if (squareView == null || !widgetShown) {
             return;
         }
         String preset = Settings.preset(this);

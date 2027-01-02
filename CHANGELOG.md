@@ -35,8 +35,12 @@ have been caught by any check in this repository.
   `ChipView` puts the byte back (`0xFF000000 | colour`), draws the swatch with `Paint`, and the name
   sits under each one.
 
+### Also
+- The Widget page only rasterises its three previews while it is the visible page; before, the
+  minute tick re-rendered all three behind whichever tab was open.
+
 ### Verified
-- `apksigner verify`: **Verifies**, v2 + v3, `CN=Prism`; 197 277 B, sha256 `2f2a0c8b…abfe`,
+- `apksigner verify`: **Verifies**, v2 + v3, `CN=Prism`; 197 277 B, sha256 `a39afb11…98c3`,
   `versionCode` 3, `versionName` 1.1.0, minSdk 26 / target 34.
 - `manifest_check.py`: **3 components** — `PrismActivity`, `PrismWidgetProvider`,
   `YearWidgetProvider` — all defined in the dex, activity reachable from MAIN/LAUNCHER. 34 classes in
@@ -461,6 +465,10 @@ real defect in shipped code, and every fix is covered by the JVM smoke test or t
 - The dex audit grew from 50 to **59 documented members** — the nine new references, each checked
   against the platform API by hand before being allowed.
 
+### Also
+- The Widget page only rasterises its three previews while it is the visible page; before, the
+  minute tick re-rendered all three behind whichever tab was open.
+
 ### Verified
 - `RenderSmokeTest`: **42 checks**, `ALL CHECKS PASSED`. Seven glass-size cases (1080 × 2400 at
   394 / 420 / 515 dpi measured; 1000 dpi, 200 dpi, 0 dpi and −1 dpi rejected), five themes at
@@ -520,6 +528,10 @@ The release that turns TiltSecret into something you can install.
 ### Fixed
 - ChirpDrop's description in the docs: the modem is binary FSK (1200 Hz = 0, 2400 Hz = 1) with an
   1800 Hz preamble, 640 samples per symbol — 25 baud — not three data tones.
+
+### Also
+- The Widget page only rasterises its three previews while it is the visible page; before, the
+  minute tick re-rendered all three behind whichever tab was open.
 
 ### Verified
 - Desktop render 1080 × 2400: 7 776 054 B, stride 3 240, 0.37 s.

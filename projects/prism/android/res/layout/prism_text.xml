@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The text card: today's tasks, or this week's plan.
+
+  Every line is a row with a tick glyph and its own label, and every row carries a click intent —
+  a home-screen widget cannot host a real CheckBox, so a row that looks like a checkbox is a row
+  that responds like one. The provider fills this with RemoteViews; the app inflates the same file
+  for its preview, which is why the layout has ids for everything.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/prism_text_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="14dip"
+    android:background="@drawable/card_midnight">
+
+    <TextView
+        android:id="@+id/text_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:letterSpacing="0.14"
+        android:textSize="9sp"
+        android:textStyle="bold"
+        android:textColor="#94A3C8"
+        android:text="" />
+
+    <TextView
+        android:id="@+id/text_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="3dip"
+        android:maxLines="2"
+        android:ellipsize="end"
+        android:lineSpacingExtra="1dip"
+        android:textSize="15sp"
+        android:textColor="#EEF3FF"
+        android:text="" />
+
+    <LinearLayout
+        android:id="@+id/row1"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="7dip"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+        <TextView
+            android:id="@+id/row1_tick"
+            android:layout_width="18dip"
+            android:layout_height="wrap_content"
+            android:textSize="14sp"
+            android:textColor="#6C8CFF"
+            android:text="○" />
+        <TextView
+            android:id="@+id/row1_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dip"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:textSize="12sp"
+            android:textColor="#EEF3FF"
+            android:text="" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/row2"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dip"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+        <TextView
+            android:id="@+id/row2_tick"
+            android:layout_width="18dip"
+            android:layout_height="wrap_content"
+            android:textSize="14sp"
+            android:textColor="#6C8CFF"
+            android:text="○" />
+        <TextView
+            android:id="@+id/row2_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dip"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:textSize="12sp"
+            android:textColor="#EEF3FF"
+            android:text="" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/row3"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dip"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+        <TextView
+            android:id="@+id/row3_tick"
+            android:layout_width="18dip"
+            android:layout_height="wrap_content"
+            android:textSize="14sp"
+            android:textColor="#6C8CFF"
+            android:text="○" />
+        <TextView
+            android:id="@+id/row3_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dip"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:textSize="12sp"
+            android:textColor="#EEF3FF"
+            android:text="" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/row4"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dip"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+        <TextView
+            android:id="@+id/row4_tick"
+            android:layout_width="18dip"
+            android:layout_height="wrap_content"
+            android:textSize="14sp"
+            android:textColor="#6C8CFF"
+            android:text="○" />
+        <TextView
+            android:id="@+id/row4_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dip"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:textSize="12sp"
+            android:textColor="#EEF3FF"
+            android:text="" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/text_footer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dip"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:letterSpacing="0.06"
+        android:textSize="9sp"
+        android:textColor="#94A3C8"
+        android:text="" />
+</LinearLayout>

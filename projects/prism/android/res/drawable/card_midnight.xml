@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One card surface per palette: the text cards wear the same five skins as the bitmap ones. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="20dip" />
+    <solid android:color="#0A0E1C" />
+    <stroke android:width="1dip" android:color="#1E2640" />
+</shape>

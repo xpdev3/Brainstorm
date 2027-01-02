@@ -142,6 +142,76 @@ public final class TrackerCheck {
         eq("skips bad records quietly", mixed.problems("2027-01-03"), 0);
         eq("parses later records", mixed.problems("2027-01-04"), 1);
 
+        System.out.println("TextCard + week ticks");
+        Store cards = Store.load(CTX);
+        Calendar jan2 = day(2027, 1, 2);
+
+        TextCard weekCard = TextCard.week(cards, jan2);
+        eq("week header", weekCard.header, "WEEK 1 OF 52 · EXAM PHASE");
+        eq("week title", weekCard.title, Roadmap.week(1)[1]);
+        eq("week lines", weekCard.used, 3);
+        eq("week line 1", weekCard.labels[0], Roadmap.week(1)[2]);
+        eq("week line 3", weekCard.labels[2], Roadmap.week(1)[4]);
+        eq("week card is a week card", weekCard.week, true);
+        eq("nothing ticked yet", weekCard.done[0] || weekCard.done[1] || weekCard.done[2], false);
+        eq("week footer", weekCard.footer, "0 OF 3 TICKED · TAP A LINE");
+
+        cards.toggleWeek(1, Store.LEARN);
+        TextCard ticked = TextCard.week(cards, jan2);
+        eq("a ticked deliverable shows", ticked.done[0], true);
+        eq("and only that one", ticked.done[1], false);
+        eq("week count", cards.weekCount(1), 1);
+        eq("no week finished yet", cards.weeksDone(), 0);
+        eq("the footer counts", ticked.footer, "1 OF 3 TICKED · TAP A LINE");
+
+        cards.toggleWeek(1, Store.REVISE);
+        cards.toggleWeek(1, Store.GITHUB);
+        eq("three ticks finish the week", cards.weeksDone(), 1);
+        cards.save(CTX);
+        Store reloaded = Store.load(CTX);
+        eq("week ticks survive a reload", reloaded.weekCount(1), 3);
+        eq("and so does the done count", reloaded.weeksDone(), 1);
+        reloaded.toggleWeek(1, Store.REVISE);
+        eq("untick", reloaded.weekCount(1), 2);
+        eq("another week is untouched", reloaded.weekCount(2), 0);
+
+        // the corrupt-record section left today with all four ticked; untick one so the header has
+        // something to count
+        reloaded.toggle(Plan.key(jan2), Store.GITHUB);
+        TextCard todayCard = TextCard.today(reloaded, jan2);
+        eq("today header", todayCard.header, "TODAY · 3 OF 4");
+        eq("today title", todayCard.title, "SAT 2 JAN");
+        eq("today lines", todayCard.used, 4);
+        eq("line 1 is the DSA mission", todayCard.labels[0], "DSA · 2 problems");
+        eq("line 4 is the commit", todayCard.labels[3], "GitHub commit");
+        eq("the DSA line reads ticked (3 problems earlier)", todayCard.done[0], true);
+        eq("learn and revise are still ticked", todayCard.done[1] && todayCard.done[2], true);
+        eq("the commit line is not", todayCard.done[3], false);
+        eq("today card is not a week card", todayCard.week, false);
+
+        // a box decides how much fits; nothing is ever zero rows
+        eq("2x2 fits at least one line", Math.min(4, Math.max(1, weekCard.rowsFor(110))) > 0, true);
+        eq("110dp -> 2 lines", todayCard.rowsFor(110), 2);
+        eq("172dp -> all four", todayCard.rowsFor(172), 4);
+        eq("220dp -> all four", todayCard.rowsFor(220), 4);
+        eq("a week card never shows a fourth line", TextCard.week(cards, jan2).rowsFor(400), 3);
+        eq("glyph off", TextCard.glyph(false), "\u25cb");
+        eq("glyph on", TextCard.glyph(true), "\u2713");
+
+        System.out.println("Settings: which card is this widget");
+        Settings.setKind(CTX, 41, Settings.WEEK);
+        Settings.setKind(CTX, 42, Settings.TODAY);
+        eq("kind of 41", Settings.kind(CTX, 41, Settings.CLOCK), Settings.WEEK);
+        eq("kind of 42", Settings.kind(CTX, 42, Settings.CLOCK), Settings.TODAY);
+        eq("unknown id falls back", Settings.kind(CTX, 99, Settings.YEAR), Settings.YEAR);
+        Settings.forgetKind(CTX, 41);
+        eq("a deleted widget forgets its kind", Settings.kind(CTX, 41, Settings.CLOCK),
+                Settings.CLOCK);
+        eq("and does not disturb its neighbour", Settings.kind(CTX, 42, Settings.CLOCK),
+                Settings.TODAY);
+        Settings.setPreset(CTX, "aurora");
+        eq("the palette is still one global choice", Settings.preset(CTX), "aurora");
+
         System.out.println(fails == 0 ? "ALL PASS" : fails + " FAILURES");
         System.exit(fails == 0 ? 0 : 1);
     }

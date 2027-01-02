@@ -9,8 +9,8 @@
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="brainstorm.prism"
-    android:versionCode="4"
-    android:versionName="1.1.1">
+    android:versionCode="5"
+    android:versionName="1.2.0">
 
     <!--
       Fully qualified, and not by taste. ".PrismActivity" would resolve against the package attribute
@@ -39,6 +39,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+          Runs when a widget is placed (android:configure in the provider-info XML): it asks which of
+          the four cards this widget should be, and that answer is stored against the widget id.
+          Launched by the system with an explicit intent, hence exported.
+        -->
+        <activity
+            android:name="brainstorm.prism.android.PrismWidgetConfig"
+            android:label="@string/config_label"
+            android:exported="true"
+            android:theme="@style/AppTheme" />
 
         <receiver
             android:name="brainstorm.prism.android.PrismWidgetProvider"

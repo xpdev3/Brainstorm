@@ -16,5 +16,6 @@
     android:widgetCategory="home_screen"
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/prism_widget"
+    android:configure="brainstorm.prism.android.PrismWidgetConfig"
     android:previewImage="@drawable/widget_preview"
     android:description="@string/widget_hint" />

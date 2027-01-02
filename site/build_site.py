@@ -15,7 +15,7 @@ import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PRISM_APK = "prism-1.1.1.apk"
+PRISM_APK = "prism-1.2.0.apk"
 DOCS = ROOT / "docs"
 MEDIA = ROOT / "media"
 

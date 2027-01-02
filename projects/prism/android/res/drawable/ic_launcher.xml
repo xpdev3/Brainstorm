@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The launcher mark: the card, two column of segment bars, and the accent rule the widget uses as
+  its bar. Flat fills only — no gradients, so it compiles with any aapt2 and draws on any density.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- the field -->
+    <path
+        android:fillColor="#0A0E1C"
+        android:pathData="M22,4 h64 a18,18 0 0 1 18,18 v64 a18,18 0 0 1 -18,18 h-64 a18,18 0 0 1 -18,-18 v-64 a18,18 0 0 1 18,-18 z" />
+
+    <!-- the card -->
+    <path
+        android:fillColor="#141E38"
+        android:pathData="M32,22 h44 a12,12 0 0 1 12,12 v36 a12,12 0 0 1 -12,12 h-44 a12,12 0 0 1 -12,-12 v-36 a12,12 0 0 1 12,-12 z" />
+
+    <!-- two digits, drawn as the segment columns the renderer uses -->
+    <path
+        android:fillColor="#EEF3FF"
+        android:pathData="M38,36 h6 v13 h-6 z M38,52 h6 v13 h-6 z M52,36 h6 v13 h-6 z M52,52 h6 v13 h-6 z" />
+
+    <!-- the colon, in the accent -->
+    <path
+        android:fillColor="#6C8CFF"
+        android:pathData="M63,42 h5 v5 h-5 z M63,53 h5 v5 h-5 z" />
+
+    <!-- the progress bar, at the foot of the card -->
+    <path
+        android:fillColor="#2A46B8"
+        android:pathData="M32,70 h44 v3 h-44 z" />
+    <path
+        android:fillColor="#6C8CFF"
+        android:pathData="M32,70 h26 v3 h-26 z" />
+</vector>

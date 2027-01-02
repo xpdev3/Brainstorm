@@ -3,6 +3,53 @@
 All notable changes to this repository. Versions follow semver; the APK's `versionName` matches the
 release tag, and `versionCode` increments by one per shipped build.
 
+## Unreleased — Prism 1.0.0: the widget is an app
+
+Prism stopped being a preview. `prism-1.0.0.apk` is a real home-screen widget: the same renderer,
+called on the phone, handing its `int[]` to `Bitmap.createBitmap` and pushing the frame into a
+`RemoteViews` every minute. 105 KB, Android 8+, no permissions, no network.
+
+### Added
+- **`projects/prism/android/`** — the app. `PrismWidgetProvider` (an `AppWidgetProvider` that reads
+  the launcher's box, renders at that aspect, pushes the bitmap and re-renders on a one-minute
+  alarm), `PrismFrame` (time → frame; honours the system 12/24-hour setting, labels the date
+  `MON 29 DEC`, passes the share of the day as the ring's number), `PrismActivity` (2×2 and 4×2 live
+  previews, five palette chips, `requestPinAppWidget`), `Settings` (one preference), one RemoteViews
+  layout, the provider-info XML and a vector launcher mark.
+- **`tools/apk/build_prism_apk.py`** — a six-stage build with no Gradle: aapt2 compile + link for
+  `R.java`, ECJ against the real `android.jar`, D8, the framework audit, package + sign, verify.
+  `--reuse-dex` packages an existing dex; `--write-framework` regenerates the allowlist.
+- **`tools/apk/fetch_toolchain.py`** — the toolchain, pinned by sha256 and fetched from npm:
+  `@drxiaozhi/minapk` 0.5.1 carries R8/D8 8.2.2, `android.jar` (API 34), apksigner 0.9 and ECJ 3.45;
+  `aaptjs3` 2.0.2 carries a linux-x64 aapt2. A JRE comes from the `jdk4py` wheel when there is no
+  `java` on `PATH`, and `androguard` lands in `build/tools/pylib` for the dex verifier.
+- **`tools/apk/make_keystore.py`** — a signing identity without `keytool` (a JDK tool that a JRE-only
+  toolchain does not have): RSA-2048, self-signed certificate, PKCS#12. Produces
+  `tools/apk/prism.p12` (`CN=Prism`), so Prism no longer borrows TiltSecret's key.
+- **`tools/apk/framework-api-prism.txt`** — the 90 `android/…` members the Prism dex references.
+
+### Changed
+- **`package_apk.py` is generic**: `--manifest`, `--res` (repeatable), `--assets`, `--gen`, `--linked`,
+  `--link-only`, `--keystore/--ks-alias/--ks-pass`, and it now carries over *every* entry aapt2
+  linked instead of only the manifest and the resource table. v1 signing is enabled only below
+  minSdk 24, which is where it still matters.
+- **The APK compiles against the real `android.jar`**, not hand-written stubs, so every framework
+  member in it is checked by the compiler; the allowlist stays as a review surface and a new check
+  verifies that every referenced *class* exists in the platform image.
+- **`Prism --verify` and the preview page are unchanged** — 25/25 audited frames, 40 embedded frames.
+- **The site serves the APK**: `publish_prism()` copies it to `docs/prism/`, and the page's header
+  carries a *Download the APK* button above the frames.
+
+### Notes
+- **Nothing has run on a phone.** The package is signed (v2 + v3, `CN=Prism`), the manifest and
+  resource table are aapt2's, the dex passes `verify/verifier.py --structure`, and the widget renders
+  at every box size the launcher can report — but no launcher, Doze window or OEM skin was involved
+  in producing it.
+- **The clock ticks on an inexact alarm**, because `updatePeriodMillis` is measured in hours. Doze
+  can defer a minute; the card catches up on the next window and on `TIME_SET`/`TIMEZONE_CHANGED`.
+- **Binder safety**: renders are capped at 360 px on the long side, which is under the size where a
+  bitmap in a `RemoteViews` parcel starts throwing `TransactionTooLargeException`.
+
 ## Unreleased — Prism 2: the material pass
 
 The widget engine stopped being a gradient rectangle. Same zero-dependency engine, same
@@ -46,7 +93,8 @@ check that the light actually comes from above.
   the accented-mode constraint, Figma's glassmorphism guide for the light stroke / soft shadow /
   contrast risk, and notes on physical light in UI for the 1px light top edge, 1px dark bottom edge,
   sub-10% sheen and 2% texture. Links are in `projects/prism/README.md`.
-- **Still not an APK.** No dexer here; the Android `AppWidgetProvider` remains a plan.
+- **Still not an APK** *at the time of that pass* — the dexer problem was solved in Prism 1.0.0
+  above, which is what made the `AppWidgetProvider` real.
 - **No real glass.** A widget bitmap has no backdrop to refract, so the material reproduces the optics
   (bloom, sheen, edge, grain) and the accented mode reproduces the constraint, not Apple's composite.
 

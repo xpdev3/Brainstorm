@@ -1,6 +1,13 @@
-# Building the TiltSecret APK without Android Studio
+# Building the APKs without Android Studio
 
-The APK in `dist/` is built by `build_apk.py`, from this repository only. No Gradle, no Android
+Two apps are built here, both without Gradle, without Android Studio and without the Android SDK:
+
+| app | script | what it is |
+|---|---|---|
+| TiltSecret | `build_apk.py` | wallpapers; hand-written framework stubs, no resources, dex only |
+| Prism | `build_prism_apk.py` | a home-screen clock widget; real `android.jar`, real resources, two-pass link |
+
+The TiltSecret APK is built by `build_apk.py`, from this repository only. No Gradle, no Android
 SDK, no `android.jar`. You need these tools on the machine:
 
 | what | why | environment variable |
@@ -26,10 +33,69 @@ python3 tools/apk/build_apk.py --out dist/tiltsecret-1.3.0.apk
 (the default). When the Java sources have not changed, `--reuse-dex build/apk/dex/classes.dex`
 packages and signs an existing dex without a compiler.
 
+## Getting the four tools without the Android SDK
+
+```bash
+python3 tools/apk/fetch_toolchain.py          # -> build/tools/, and prints the exports
+```
+
+It pins and verifies two npm tarballs and unpacks the pieces this build needs:
+
+| file | comes from | why it is trusted |
+|---|---|---|
+| `d8.jar` (R8 8.2.2), `android.jar` (API 34), `apksigner.jar` (0.9), `ecj.jar` (3.45) | `@drxiaozhi/minapk` 0.5.1 | sha256 of the tarball is pinned in the script |
+| `aapt2` (2.20, linux x64) | `aaptjs3` 2.0.2 | same |
+
+A JRE is borrowed from the `jdk4py` wheel when there is no `java` on `PATH` (a JRE is enough: ECJ
+is the compiler and `keytool` is never needed), and `androguard` is installed into
+`build/tools/pylib` for the dex verifier. `build/` is git-ignored, so none of this is committed.
+
+## Prism: the app with resources
+
+```bash
+python3 tools/apk/fetch_toolchain.py
+python3 tools/apk/build_prism_apk.py                      # -> dist/prism-1.0.0.apk
+python3 tools/apk/build_prism_apk.py --out projects/prism/android/prism-1.0.0.apk   # the release
+```
+
+Prism is the one that needed the whole pipeline rather than the dex-only one, because a widget
+needs a layout, a provider-info XML and a launcher icon. The build is six stages, and stage 1 runs
+before stage 2 — the app compiles against the `R` class that `aapt2 link --java` generates, so the
+packager is called twice:
+
+| stage | tool | produces |
+|---|---|---|
+| 1 | `aapt2 compile` + `link --link-only` | `.flat` resources, `res/…`, binary manifest, `resources.arsc`, `R.java` |
+| 2 | ECJ against the real `android.jar` | engine (`projects/prism/src`, minus the CLI and the desktop audit) + app |
+| 3 | D8 `--min-api 26 --lib android.jar` | `classes.dex` |
+| 4 | `dexref.py` + `framework-api-prism.txt` | every `android/…` member listed, every referenced class present in `android.jar` |
+| 5 | `package_apk.py --linked` | aapt2's output + the dex, aligned, signed v2 + v3 |
+| 6 | `apksigner verify`, `aapt2 dump badging`, `verify/verifier.py` | a package the platform accepts |
+
+Because Prism compiles against the *real* `android.jar`, ECJ already proves that every member it
+calls exists; the allowlist (`framework-api-prism.txt`) is therefore a review surface — what changed
+in the dex — and the class check catches the other classic failure, a Java-9+ API resolved from the
+host JDK that Android does not have.
+
+Prism signs with its own identity, `tools/apk/prism.p12` (PKCS#12, alias and password `prism`,
+`CN=Prism`). `keytool` is a JDK tool and this toolchain only carries a JRE, so the keystore is made
+by `make_keystore.py` — six lines of `cryptography` and a self-signed certificate:
+
+```bash
+PYTHONPATH=build/tools/pylib python3 tools/apk/make_keystore.py --force
+```
+
+`package_apk.py` takes `--keystore/--ks-alias/--ks-pass` for this; TiltSecret keeps its committed
+JKS and its defaults.
+
 ## When there is no D8
 
 1.3.x was built on a machine where no working D8 existed — R8 is not on Maven Central, and the
-`d8.jar`s GitHub code search returns are LFS pointers or repackaged apps. Rather than ship nothing,
+`d8.jar`s GitHub code search returns are LFS pointers or repackaged apps. (That search is now
+answered by `fetch_toolchain.py`: the `@drxiaozhi/minapk` npm package ships a real R8 8.2.2,
+`android.jar`, `apksigner` and ECJ, and `aaptjs3` ships a linux-x64 aapt2. The smali route below is
+kept because it is what 1.3.1 shipped with, and because it still works when nothing can be
+downloaded.) Rather than ship nothing,
 the one class that changed (`brainstorm.tilt.Theme`) was written as smali and assembled on top of
 the disassembled 1.2.3 dex:
 
@@ -103,11 +169,13 @@ Run against the 1.2.0 dex, the same list contains exactly one member that is not
 `framework-api.txt` — `setWallpaper(Bitmap)V`. If a future change calls something new, the build
 stops and says which member it was.
 
-## Why there is no `resources.arsc`
+## Why TiltSecret has no `resources.arsc`
 
 The app has no resources: every string, colour and layout is built in code, so there is nothing to
 give a resource id to. Everything an APK needs is therefore the binary manifest and a dex, and
 neither needs the Android SDK to produce. It also means the app has the launcher's default icon.
+(Prism is the other way round: a widget cannot exist without a layout and an `appwidget-provider`
+XML, which is why it needs `--res` and the two-pass link.)
 
 ## Two traps when writing the stubs
 

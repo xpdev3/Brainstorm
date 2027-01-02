@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the app's own backdrop: the midnight palette's darkest stop, so the preview sits in the dark -->
+    <color name="backdrop">#07080B</color>
+    <color name="ink">#EEF3FF</color>
+    <color name="dim">#94A3C8</color>
+    <color name="accent">#6C8CFF</color>
+</resources>

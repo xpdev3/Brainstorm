@@ -15,6 +15,7 @@ import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+PRISM_APK = "prism-1.0.0.apk"
 DOCS = ROOT / "docs"
 MEDIA = ROOT / "media"
 
@@ -448,10 +449,11 @@ def publish_app():
 
 
 def publish_prism():
-    """Copy the Prism preview into docs/prism so the widget engine is viewable on the live site.
+    """Copy the Prism preview and its APK into docs/prism so the widget is viewable *and* installable.
 
     The preview is one self-contained HTML file with its frames inlined as data URIs, so publishing
-    is a copy — and there is nothing for the page to fetch.
+    is a copy — and there is nothing for the page to fetch. The APK is copied beside it, which is
+    what the "Download the APK" button on that page points at.
     """
     source = ROOT / "projects" / "prism" / "preview.html"
     if not source.exists():
@@ -461,6 +463,14 @@ def publish_prism():
     shutil.copyfile(source, target / "index.html")
     size = (target / "index.html").stat().st_size
     print("wrote %s/index.html (%.0f KB)" % (target.relative_to(ROOT), size / 1024))
+
+    apk = ROOT / "projects" / "prism" / "android" / PRISM_APK
+    if apk.exists():
+        shutil.copyfile(apk, target / PRISM_APK)
+        print("wrote %s/%s (%.0f KB)" % (target.relative_to(ROOT), PRISM_APK,
+                                         (target / PRISM_APK).stat().st_size / 1024))
+    else:
+        print("(no %s yet — run tools/apk/build_prism_apk.py to build it)" % PRISM_APK)
 
 
 if __name__ == "__main__":
